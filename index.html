@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AeroGuard Twin | SIL Prototype</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="styles.css?v=20260815-cad3" />
+    <link rel="stylesheet" href="styles.css?v=20261009-spectrogram" />
   </head>
   <body>
     <div class="app-shell">
@@ -37,6 +37,7 @@
       <nav class="view-tabs" aria-label="Prototype pages">
         <button class="active" type="button" data-view-target="overview">Overview</button>
         <button type="button" data-view-target="system">System View</button>
+        <button type="button" data-view-target="transparent">Transparent Twin</button>
         <button type="button" data-view-target="training">CFD + AI Model</button>
         <button type="button" data-view-target="console">Operator Console</button>
       </nav>
@@ -181,6 +182,52 @@
         </section>
       </main>
 
+      <main class="view-page transparent-page" id="view-transparent">
+        <section class="panel system-intro transparent-intro">
+          <div>
+            <p class="eyebrow">Transparent acoustic twin</p>
+            <h2>Internal pressure-field view</h2>
+          </div>
+          <p>
+            This view opens the engine visually so the resonance lobe, chamber pressure, sensor pickup,
+            and control response can be inspected without hiding the internal acoustic field.
+          </p>
+        </section>
+
+        <section class="transparent-grid">
+          <div class="panel transparent-viewport" aria-label="Transparent engine acoustic digital twin">
+            <canvas
+              id="transparentEngineCanvas"
+              class="engine-canvas transparent-engine-canvas"
+              aria-label="Transparent cryogenic engine cutaway showing acoustic pressure fields"
+              tabindex="0"
+            ></canvas>
+            <div class="viewport-toolbar" aria-label="Transparent engine viewport controls">
+              <span class="viewport-pill" id="transparentViewReadout">Yaw 20 | Pitch 8 | Zoom 100%</span>
+              <button id="transparentReset" type="button" aria-label="Reset transparent engine view">Reset</button>
+            </div>
+          </div>
+
+          <aside class="transparent-stack">
+            <article class="panel transparent-card">
+              <span>Visible layer</span>
+              <strong>Chamber + acoustic lobe</strong>
+              <p>Shell opacity is reduced so the active pressure mode can be seen inside the chamber.</p>
+            </article>
+            <article class="panel transparent-card">
+              <span>Live risk</span>
+              <strong id="transparentRisk">--</strong>
+              <p id="transparentMode">Waiting for telemetry replay.</p>
+            </article>
+            <article class="panel transparent-card">
+              <span>Control response</span>
+              <strong id="transparentTrim">dO/F --</strong>
+              <p id="transparentAction">Load a replay to watch the safety loop.</p>
+            </article>
+          </aside>
+        </section>
+      </main>
+
       <main class="view-page training-page" id="view-training">
         <section class="panel training-summary">
           <div>
@@ -231,7 +278,7 @@
           <div class="panel-header">
             <div>
               <p class="eyebrow">Combustion chamber acoustic telemetry</p>
-              <h2>Real-time spectral waterfall</h2>
+              <h2>3D acoustic spectrogram</h2>
             </div>
             <div class="mode-pill" id="modePill">Nominal broadband field</div>
           </div>
@@ -452,6 +499,6 @@
       </main>
     </div>
 
-    <script src="app.js?v=20260815-cad3"></script>
+    <script src="app.js?v=20261009-spectrogram"></script>
   </body>
 </html>

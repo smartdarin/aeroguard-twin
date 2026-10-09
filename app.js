@@ -62,6 +62,7 @@ const els = {
   trend: document.getElementById("trendCanvas"),
   engine: document.getElementById("engineCanvas"),
   engineCad: document.getElementById("engineCadCanvas"),
+  transparentEngine: document.getElementById("transparentEngineCanvas"),
   riskGauge: document.getElementById("riskGauge"),
   riskValue: document.getElementById("riskValue"),
   topRisk: document.getElementById("topRisk"),
@@ -119,7 +120,13 @@ const els = {
   barT1: document.getElementById("barT1"),
   barT2: document.getElementById("barT2"),
   engineReset: document.getElementById("engineReset"),
+  transparentReset: document.getElementById("transparentReset"),
   engineViewReadout: document.getElementById("engineViewReadout"),
+  transparentViewReadout: document.getElementById("transparentViewReadout"),
+  transparentRisk: document.getElementById("transparentRisk"),
+  transparentMode: document.getElementById("transparentMode"),
+  transparentTrim: document.getElementById("transparentTrim"),
+  transparentAction: document.getElementById("transparentAction"),
 };
 
 const ctx = {
@@ -127,6 +134,7 @@ const ctx = {
   waveform: els.waveform.getContext("2d"),
   trend: els.trend.getContext("2d"),
   engine: els.engine.getContext("2d"),
+  transparentEngine: els.transparentEngine?.getContext("2d"),
 };
 
 const state = {
@@ -623,6 +631,27 @@ function heatColor(value) {
   return `rgb(${r}, ${g}, ${bl})`;
 }
 
+function spectrogramColor(value, alpha = 1) {
+  const v = clamp(value, 0, 1);
+  const stops = [
+    [6, 6, 18],
+    [31, 18, 72],
+    [91, 30, 124],
+    [176, 61, 91],
+    [231, 103, 47],
+    [247, 181, 72],
+    [255, 246, 142],
+  ];
+  const segment = Math.min(stops.length - 2, Math.floor(v * (stops.length - 1)));
+  const local = v * (stops.length - 1) - segment;
+  const a = stops[segment];
+  const b = stops[segment + 1];
+  const r = Math.round(a[0] + (b[0] - a[0]) * local);
+  const g = Math.round(a[1] + (b[1] - a[1]) * local);
+  const bl = Math.round(a[2] + (b[2] - a[2]) * local);
+  return `rgba(${r}, ${g}, ${bl}, ${alpha})`;
+}
+
 function hexToRgb(hex) {
   const clean = hex.replace("#", "");
   const value = Number.parseInt(clean, 16);
@@ -938,11 +967,13 @@ function drawEngineTwinLegacy({
 }
 
 function updateEngineViewReadout() {
-  if (!els.engineViewReadout) return;
   const yaw = Math.round((state.engineView.yaw * 180) / Math.PI);
   const pitch = Math.round((state.engineView.pitch * 180) / Math.PI);
   const zoom = Math.round(state.engineView.zoom * 100);
-  els.engineViewReadout.textContent = `Yaw ${yaw} | Pitch ${pitch} | Zoom ${zoom}%`;
+  const label = `Yaw ${yaw} | Pitch ${pitch} | Zoom ${zoom}%`;
+  [els.engineViewReadout, els.transparentViewReadout].forEach((readout) => {
+    if (readout) readout.textContent = label;
+  });
 }
 
 function resetEngineView() {
@@ -951,6 +982,7 @@ function resetEngineView() {
   state.engineView.zoom = 1;
   updateEngineViewReadout();
   drawEngineTwin();
+  drawTransparentEngineTwin();
 }
 
 function shadedRgba(hex, light, alpha) {
@@ -1460,6 +1492,179 @@ function drawEngineTwin({
   renderEngineCad({ risk, mode, pressure, displayFreq: freq, trim, action });
 }
 
+function drawTransparentEngineTwin({
+  risk = state.risk,
+  mode = state.dominant,
+  pressure,
+  displayFreq,
+  trim = state.controlTrim,
+  action = "IDLE",
+} = {}) {
+  const canvas = els.transparentEngine;
+  const context = ctx.transparentEngine;
+  if (!canvas || !context) return;
+  resizeCanvas(canvas);
+  const { width, height } = canvas;
+  if (width < 2 || height < 2) return;
+
+  const camera = buildEngineCamera(width, height);
+  const riskValue = clamp(risk, 0.02, 0.99);
+  const color = riskColor(riskValue);
+  const freq = Number.isFinite(displayFreq) ? displayFreq : (mode?.freq ?? modes[0].freq);
+  const frequencyRatio = clamp((freq - minFreq) / (maxFreq - minFreq), 0, 1);
+  const lobeX = -1.82 + frequencyRatio * 2.95;
+  const pulse = 0.5 + Math.sin(state.time * 5.5) * 0.5;
+
+  context.clearRect(0, 0, width, height);
+  const bg = context.createLinearGradient(0, 0, width, height);
+  bg.addColorStop(0, "#030504");
+  bg.addColorStop(0.52, "#09100d");
+  bg.addColorStop(1, "#020303");
+  context.fillStyle = bg;
+  context.fillRect(0, 0, width, height);
+
+  for (let z = -1.9; z <= 1.91; z += 0.38) {
+    drawProjectedPolyline(context, [{ x: -3.4, y: 1.08, z }, { x: 3.25, y: 1.08, z }], camera, "rgba(87, 217, 208, 0.08)");
+  }
+  for (let x = -3.2; x <= 3.21; x += 0.42) {
+    drawProjectedPolyline(context, [{ x, y: 1.08, z: -1.9 }, { x, y: 1.08, z: 1.9 }], camera, "rgba(87, 217, 208, 0.055)");
+  }
+
+  drawProjectedPipe(context, camera, [
+    { x: -2.52, y: 0.55, z: 0.45 },
+    { x: -2.02, y: 0.86, z: 0.38 },
+    { x: -1.22, y: 0.82, z: 0.24 },
+    { x: -0.74, y: 0.5, z: 0.34 },
+    { x: -0.14, y: 0.46, z: 0.43 },
+  ], "rgba(198, 210, 205, 0.55)", Math.max(2.4, width / 430), "rgba(255, 255, 255, 0.08)");
+  drawProjectedPipe(context, camera, [
+    { x: -1.15, y: -0.82, z: 0.38 },
+    { x: -0.56, y: -0.72, z: 0.48 },
+    { x: 0.12, y: -0.54, z: 0.46 },
+    { x: 0.74, y: -0.42, z: 0.32 },
+  ], "rgba(215, 132, 78, 0.62)", Math.max(2.5, width / 440), "rgba(215, 132, 78, 0.2)");
+
+  drawTube(context, camera, {
+    x0: -2.9,
+    x1: -2.25,
+    r0: 0.72,
+    r1: 0.72,
+    baseColor: "#28312d",
+    accentColor: "#c6d2cd",
+    alpha: 0.46,
+  });
+  drawTube(context, camera, {
+    x0: -2.05,
+    x1: 1.35,
+    r0: 0.66,
+    r1: 0.66,
+    baseColor: "#9aa19b",
+    accentColor: "#eef5ef",
+    alpha: 0.24,
+  });
+  drawTube(context, camera, {
+    x0: -1.84,
+    x1: 1.12,
+    r0: 0.36,
+    r1: 0.39,
+    baseColor: riskValue > 0.72 ? "#d79a63" : "#b87445",
+    accentColor: "#f1b84d",
+    alpha: 0.18,
+  });
+  drawTube(context, camera, {
+    x0: 1.3,
+    x1: 2.65,
+    r0: 0.43,
+    r1: 0.84,
+    baseColor: "#30383a",
+    accentColor: "#c6d2cd",
+    alpha: 0.2,
+  });
+
+  [-2.05, -1.3, -0.54, 0.26, 1.3, 2.65].forEach((x, index) => {
+    const radius = index === 5 ? 0.84 : index === 4 ? 0.48 : 0.68;
+    drawProjectedPolyline(context, ringPoints(x, radius, 96), camera, index > 3 ? "rgba(198, 210, 205, 0.36)" : "rgba(87, 217, 208, 0.32)", Math.max(1.2, width / 850), true);
+  });
+
+  context.save();
+  context.globalCompositeOperation = "lighter";
+  [-0.16, 0, 0.16].forEach((offset, index) => {
+    const ringColor = index === 1 ? rgba(color, 0.78) : rgba(color, 0.42);
+    drawProjectedPolyline(context, ringPoints(lobeX + offset, 0.46 + riskValue * 0.08, 96), camera, ringColor, Math.max(2, width / 720), true);
+  });
+
+  const lobeCenter = project3d({ x: lobeX, y: 0, z: -0.08 }, camera);
+  const lobeRadius = camera.scale * lobeCenter.k * (0.36 + riskValue * 0.48 + pulse * riskValue * 0.08);
+  const lobeGradient = context.createRadialGradient(lobeCenter.x, lobeCenter.y, 0, lobeCenter.x, lobeCenter.y, lobeRadius);
+  lobeGradient.addColorStop(0, rgba(color, 0.9));
+  lobeGradient.addColorStop(0.34, rgba(color, 0.42));
+  lobeGradient.addColorStop(1, "rgba(0, 0, 0, 0)");
+  context.fillStyle = lobeGradient;
+  context.beginPath();
+  context.arc(lobeCenter.x, lobeCenter.y, lobeRadius, 0, Math.PI * 2);
+  context.fill();
+
+  context.strokeStyle = rgba(color, 0.68);
+  context.lineWidth = Math.max(2, width / 760);
+  context.beginPath();
+  for (let i = 0; i <= 140; i += 1) {
+    const x = -1.78 + (2.85 * i) / 140;
+    const envelope = Math.sin((i / 140) * Math.PI);
+    const y = Math.sin(i * 0.42 + state.time * 8.4) * 0.18 * envelope * riskValue;
+    const point = project3d({ x, y, z: -0.52 }, camera);
+    if (i === 0) context.moveTo(point.x, point.y);
+    else context.lineTo(point.x, point.y);
+  }
+  context.stroke();
+  context.restore();
+
+  const sensorTop = project3d({ x: -0.18, y: 0.67, z: 0 }, camera);
+  const sensorBase = project3d({ x: -0.18, y: 1.05, z: 0 }, camera);
+  context.strokeStyle = "rgba(87, 217, 208, 0.7)";
+  context.lineWidth = Math.max(2, width / 730);
+  context.beginPath();
+  context.moveTo(sensorTop.x, sensorTop.y);
+  context.lineTo(sensorBase.x, sensorBase.y);
+  context.stroke();
+  context.beginPath();
+  context.arc(sensorBase.x, sensorBase.y, Math.max(8, width / 118), 0, Math.PI * 2);
+  context.fillStyle = "#050706";
+  context.fill();
+  context.stroke();
+
+  const fontScale = Math.max(1, width / 1180);
+  draw3dLabel(context, "TRANSPARENT ENGINE CUTAWAY", { x: -0.32, y: -0.92, z: -0.52 }, camera, {
+    color: "rgba(240, 245, 239, 0.82)",
+    size: Math.round(14 * fontScale),
+    weight: 900,
+  });
+  draw3dLabel(context, `${mode?.key ?? "--"} pressure lobe`, { x: lobeX, y: -0.64, z: -0.08 }, camera, {
+    color: rgba(color, 0.96),
+    size: Math.round(14 * fontScale),
+    weight: 900,
+  });
+  draw3dLabel(context, Number.isFinite(pressure) ? `Pch ${pressure.toFixed(3)} MPa` : "Pch --", { x: -0.4, y: 0.08, z: -0.56 }, camera, {
+    color: "#f0f5ef",
+    size: Math.round(24 * fontScale),
+    weight: 900,
+  });
+  draw3dLabel(context, "PIEZO SENSOR", { x: -0.18, y: 1.25, z: 0 }, camera, {
+    color: "rgba(87, 217, 208, 0.92)",
+    size: Math.round(12 * fontScale),
+    weight: 850,
+  });
+
+  context.save();
+  context.fillStyle = "rgba(240, 245, 239, 0.9)";
+  context.font = `850 ${Math.round(13 * fontScale)}px system-ui`;
+  context.textAlign = "left";
+  context.fillText(`${(freq / 1000).toFixed(3)} kHz | ${(riskValue * 100).toFixed(1)}% risk | ${action}`, width * 0.04, height * 0.09);
+  context.fillText(`dO/F ${trim.toFixed(3)}`, width * 0.04, height * 0.14);
+  context.fillStyle = "rgba(174, 183, 176, 0.86)";
+  context.fillText("SHELL TRANSPARENCY ENABLED", width * 0.04, height * 0.2);
+  context.restore();
+}
+
 async function initEngineCad() {
   if (!els.engineCad || state.engineCad.ready || state.engineCad.loading || state.engineCad.failed) return;
   state.engineCad.loading = true;
@@ -1804,36 +2009,219 @@ function drawWaterfall(spectrum) {
   const context = ctx.waterfall;
   resizeCanvas(canvas);
   const { width, height } = canvas;
-  const rowHeight = Math.max(2, Math.floor(height / 150));
-  const row = spectrum.map((item) => clamp(item.energy * 1.7, 0, 1));
+  const row = spectrum.map((item) => clamp(Math.pow(item.energy * 1.55, 0.82), 0, 1));
   state.heatRows.unshift(row);
-  const maxRows = Math.ceil(height / rowHeight);
+  const maxRows = 78;
   state.heatRows = state.heatRows.slice(0, maxRows);
 
-  context.fillStyle = "#080a09";
+  const history = state.heatRows.length > 1 ? state.heatRows.slice(0, maxRows).reverse() : [row, row];
+  const timeSteps = Math.max(2, Math.min(64, history.length));
+  const freqSteps = 54;
+  const originX = width * 0.13;
+  const originY = height * 0.82;
+  const plotW = width * 0.68;
+  const plotH = height * 0.52;
+  const skewX = width * 0.12;
+  const skewY = height * 0.12;
+  const ampH = height * 0.34;
+
+  const project = (timeNorm, freqNorm, amplitude = 0) => ({
+    x: originX + timeNorm * plotW - freqNorm * skewX,
+    y: originY - freqNorm * plotH - freqNorm * skewY - amplitude * ampH + timeNorm * height * 0.018,
+  });
+
+  const valueAt = (timeIndex, freqIndex) => {
+    const rowIndex = Math.round((timeIndex / Math.max(1, timeSteps - 1)) * (history.length - 1));
+    const sourceRow = history[rowIndex] || row;
+    const sourceFreq = Math.round((freqIndex / Math.max(1, freqSteps - 1)) * (sourceRow.length - 1));
+    return clamp(sourceRow[sourceFreq] ?? 0, 0, 1);
+  };
+
+  const drawPolyline = (points, strokeStyle, lineWidth = 1) => {
+    context.beginPath();
+    points.forEach((point, index) => {
+      if (index === 0) context.moveTo(point.x, point.y);
+      else context.lineTo(point.x, point.y);
+    });
+    context.strokeStyle = strokeStyle;
+    context.lineWidth = lineWidth;
+    context.stroke();
+  };
+
+  context.fillStyle = "#010202";
   context.fillRect(0, 0, width, height);
 
-  state.heatRows.forEach((values, rowIndex) => {
-    const y = rowIndex * rowHeight;
-    values.forEach((value, index) => {
-      const x = (index / values.length) * width;
-      const nextX = ((index + 1) / values.length) * width;
-      context.fillStyle = heatColor(value);
-      context.fillRect(x, y, Math.ceil(nextX - x) + 1, rowHeight);
+  const glow = context.createRadialGradient(width * 0.52, height * 0.46, 0, width * 0.52, height * 0.46, width * 0.42);
+  glow.addColorStop(0, rgba(riskColor(state.risk), 0.16));
+  glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+  context.fillStyle = glow;
+  context.fillRect(0, 0, width, height);
+
+  for (let i = 0; i <= 10; i += 1) {
+    const t = i / 10;
+    drawPolyline([project(t, 0, 0), project(t, 1, 0)], "rgba(210, 230, 226, 0.16)");
+  }
+  for (let i = 0; i <= 8; i += 1) {
+    const f = i / 8;
+    drawPolyline([project(0, f, 0), project(1, f, 0)], "rgba(210, 230, 226, 0.16)");
+  }
+  drawPolyline([project(0, 0, 0), project(1, 0, 0), project(1, 1, 0), project(0, 1, 0), project(0, 0, 0)], "rgba(210, 230, 226, 0.34)", 1.4);
+  drawPolyline([project(0, 1, 0), project(0, 1, 1), project(1, 1, 1), project(1, 1, 0)], "rgba(210, 230, 226, 0.24)");
+  drawPolyline([project(1, 0, 0), project(1, 0, 1), project(1, 1, 1)], "rgba(210, 230, 226, 0.2)");
+
+  const polygons = [];
+  for (let t = 0; t < timeSteps - 1; t += 1) {
+    for (let f = 0; f < freqSteps - 1; f += 1) {
+      const t0 = t / (timeSteps - 1);
+      const t1 = (t + 1) / (timeSteps - 1);
+      const f0 = f / (freqSteps - 1);
+      const f1 = (f + 1) / (freqSteps - 1);
+      const v00 = valueAt(t, f);
+      const v10 = valueAt(t + 1, f);
+      const v11 = valueAt(t + 1, f + 1);
+      const v01 = valueAt(t, f + 1);
+      const average = (v00 + v10 + v11 + v01) / 4;
+      polygons.push({
+        depth: f0 - t0 * 0.06,
+        average,
+        points: [
+          project(t0, f0, v00),
+          project(t1, f0, v10),
+          project(t1, f1, v11),
+          project(t0, f1, v01),
+        ],
+      });
+    }
+  }
+
+  polygons
+    .sort((a, b) => b.depth - a.depth)
+    .forEach((cell) => {
+      context.beginPath();
+      cell.points.forEach((point, index) => {
+        if (index === 0) context.moveTo(point.x, point.y);
+        else context.lineTo(point.x, point.y);
+      });
+      context.closePath();
+      context.fillStyle = spectrogramColor(cell.average, 0.96);
+      context.fill();
+      if (cell.average > 0.58) {
+        context.strokeStyle = spectrogramColor(cell.average, 0.18);
+        context.lineWidth = 0.5;
+        context.stroke();
+      }
     });
+
+  for (let i = 0; i <= 12; i += 1) {
+    const t = i / 12;
+    const points = [];
+    for (let f = 0; f < freqSteps; f += 1) {
+      const fNorm = f / (freqSteps - 1);
+      const tIndex = Math.round(t * (timeSteps - 1));
+      points.push(project(t, fNorm, valueAt(tIndex, f)));
+    }
+    drawPolyline(points, "rgba(255, 255, 255, 0.12)", 0.65);
+  }
+  for (let i = 0; i <= 7; i += 1) {
+    const fNorm = i / 7;
+    const points = [];
+    for (let t = 0; t < timeSteps; t += 1) {
+      points.push(project(t / (timeSteps - 1), fNorm, valueAt(t, Math.round(fNorm * (freqSteps - 1)))));
+    }
+    drawPolyline(points, "rgba(255, 255, 255, 0.1)", 0.65);
+  }
+
+  const activeMode = state.dominant || modes[0];
+  const activeFreqNorm = clamp((activeMode.freq - minFreq) / (maxFreq - minFreq), 0, 1);
+  drawPolyline([project(0, activeFreqNorm, 0.02), project(1, activeFreqNorm, 0.02)], rgba(activeMode.color, 0.72), Math.max(1.4, width / 950));
+
+  context.save();
+  context.fillStyle = "rgba(222, 244, 244, 0.94)";
+  context.font = `850 ${Math.max(13, Math.floor(width / 66))}px system-ui`;
+  context.textAlign = "left";
+  context.fillText("Spectrogram", width * 0.43, height * 0.08);
+  context.font = `750 ${Math.max(10, Math.floor(width / 108))}px system-ui`;
+  context.fillStyle = "rgba(190, 212, 205, 0.82)";
+  context.fillText(`${activeMode.key} ridge ${(activeMode.freq / 1000).toFixed(2)} kHz | ${(state.risk * 100).toFixed(1)}% risk`, width * 0.43, height * 0.12);
+  context.restore();
+
+  const freqLabels = [
+    { value: 0, label: "0.2k" },
+    { value: (1120 - minFreq) / (maxFreq - minFreq), label: "1.1k" },
+    { value: (2320 - minFreq) / (maxFreq - minFreq), label: "2.3k" },
+    { value: (3820 - minFreq) / (maxFreq - minFreq), label: "3.8k" },
+    { value: 1, label: "5.0k" },
+  ];
+  context.save();
+  context.fillStyle = "rgba(210, 236, 238, 0.9)";
+  context.font = `750 ${Math.max(10, Math.floor(width / 95))}px system-ui`;
+  context.textAlign = "right";
+  freqLabels.forEach((tick) => {
+    const p = project(0, clamp(tick.value, 0, 1), 0);
+    context.fillText(tick.label, p.x - 12, p.y + 4);
   });
+  const axisPoint = project(0, 0.54, 0);
+  context.translate(axisPoint.x - width * 0.09, axisPoint.y);
+  context.rotate(-Math.PI / 2);
+  context.textAlign = "center";
+  context.fillText("Frequency (Hz)", 0, 0);
+  context.restore();
 
-  drawGrid(context, width, height);
+  context.save();
+  context.fillStyle = "rgba(210, 236, 238, 0.9)";
+  context.font = `750 ${Math.max(10, Math.floor(width / 95))}px system-ui`;
+  context.textAlign = "center";
+  context.fillText("Time (s)", originX + plotW * 0.52, height - 16);
+  ["0.0", "0.8", "1.6", "2.4", "3.2", "4.0"].forEach((label, index) => {
+    const p = project(index / 5, 0, 0);
+    context.fillText(label, p.x, p.y + 24);
+  });
+  context.restore();
 
-  modes.forEach((mode) => {
-    const x = ((mode.freq - minFreq) / (maxFreq - minFreq)) * width;
-    context.strokeStyle = mode.color;
-    context.lineWidth = 2;
+  const barX = width - Math.max(44, width * 0.044);
+  const barY = height * 0.17;
+  const barW = Math.max(14, width * 0.012);
+  const barH = height * 0.62;
+  const gradient = context.createLinearGradient(0, barY + barH, 0, barY);
+  for (let i = 0; i <= 6; i += 1) gradient.addColorStop(i / 6, spectrogramColor(i / 6, 1));
+  context.fillStyle = gradient;
+  context.fillRect(barX, barY, barW, barH);
+  context.strokeStyle = "rgba(210, 236, 238, 0.55)";
+  context.lineWidth = 1;
+  context.strokeRect(barX, barY, barW, barH);
+  context.fillStyle = "rgba(210, 236, 238, 0.9)";
+  context.font = `750 ${Math.max(10, Math.floor(width / 105))}px system-ui`;
+  context.textAlign = "right";
+  for (let db = 18; db <= 78; db += 6) {
+    const ratio = (db - 18) / 60;
+    const y = barY + barH - ratio * barH;
+    context.fillText(db.toFixed(2), barX - 10, y + 4);
+    context.strokeStyle = "rgba(4, 6, 6, 0.48)";
     context.beginPath();
-    context.moveTo(x, 0);
-    context.lineTo(x, height);
+    context.moveTo(barX, y);
+    context.lineTo(barX + barW, y);
     context.stroke();
-  });
+  }
+  context.save();
+  context.translate(barX - 34, barY + barH * 0.5);
+  context.rotate(-Math.PI / 2);
+  context.textAlign = "center";
+  context.fillStyle = "rgba(210, 236, 238, 0.9)";
+  context.fillText("dB SPL pk", 0, 0);
+  context.restore();
+
+  context.save();
+  const corner = width * 0.034;
+  context.strokeStyle = "rgba(210, 236, 238, 0.86)";
+  context.lineWidth = Math.max(1.3, width / 1050);
+  context.beginPath();
+  context.moveTo(corner, height * 0.08);
+  context.bezierCurveTo(corner + 12, height * 0.08, corner + 2, height * 0.12, corner + 14, height * 0.12);
+  context.bezierCurveTo(corner + 26, height * 0.12, corner + 16, height * 0.08, corner + 28, height * 0.08);
+  context.bezierCurveTo(corner + 40, height * 0.08, corner + 30, height * 0.12, corner + 42, height * 0.12);
+  context.lineTo(corner + 52, height * 0.12);
+  context.stroke();
+  context.restore();
 }
 
 function drawWaveform() {
@@ -1961,7 +2349,9 @@ function updateUI(analysis) {
   els.riskValue.textContent = riskDisplay;
   els.topRisk.textContent = `${riskDisplay}%`;
   els.topRisk.style.color = color;
-  els.modePill.textContent = scenarios[state.scenario].label;
+  els.modePill.textContent = state.externalFrame
+    ? `CFD replay: ${mode.key} acoustic ridge`
+    : scenarios[state.scenario].label;
   els.dominantMode.textContent = `${mode.name} (${(mode.freq / 1000).toFixed(2)} kHz)`;
   els.latency.textContent = `${latency.toFixed(1)} ms`;
   const correcting = els.armedToggle.checked && Math.abs(state.controlTrim) > 0.035;
@@ -2016,6 +2406,11 @@ function updateUI(analysis) {
   els.systemTrim.textContent = `dO/F ${state.controlTrim.toFixed(3)}`;
   els.systemAction.textContent = state.scenario === "abort" ? "ABORT" : Math.abs(state.controlTrim) > 0.035 ? "TRIM" : "HOLD";
   els.systemMode.textContent = `${mode.key} mode at ${(displayFreq / 1000).toFixed(3)} kHz`;
+  els.transparentRisk.textContent = `${riskDisplay}%`;
+  els.transparentRisk.style.color = color;
+  els.transparentMode.textContent = `${mode.name} pressure lobe at ${(displayFreq / 1000).toFixed(3)} kHz.`;
+  els.transparentTrim.textContent = `dO/F ${state.controlTrim.toFixed(3)}`;
+  els.transparentAction.textContent = `${els.systemAction.textContent} command mirrors the edge safety loop.`;
   const chamberRiskClass =
     analysis.risk > 0.72 ? "risk-critical" :
     analysis.risk > 0.42 ? "risk-watch" :
@@ -2030,6 +2425,14 @@ function updateUI(analysis) {
   els.systemChamber.style.setProperty("--ring-opacity", (0.18 + chamberIntensity * 0.6).toFixed(3));
   els.systemChamber.style.setProperty("--mode-position", `${clamp((displayFreq / maxFreq) * 100, 16, 86).toFixed(1)}%`);
   drawEngineTwin({
+    risk: analysis.risk,
+    mode,
+    pressure,
+    displayFreq,
+    trim: state.controlTrim,
+    action: els.systemAction.textContent,
+  });
+  drawTransparentEngineTwin({
     risk: analysis.risk,
     mode,
     pressure,
@@ -2184,6 +2587,7 @@ function loadReplayRows(rows, sourceLabel, autoStart = false) {
   els.streamClock.textContent = "T+0.00 s";
   renderTelemetryLog();
   drawEngineTwin({ action: autoStart ? "HOLD" : "READY" });
+  drawTransparentEngineTwin({ action: autoStart ? "HOLD" : "READY" });
 }
 
 async function loadReplayText(text, sourceLabel, autoStart = false) {
@@ -2260,6 +2664,10 @@ function setView(viewName) {
       initEngineCad();
       drawEngineTwin();
     });
+  } else if (viewName === "transparent") {
+    requestAnimationFrame(() => {
+      drawTransparentEngineTwin();
+    });
   }
 }
 
@@ -2268,14 +2676,15 @@ document.querySelectorAll("[data-view-target]").forEach((button) => {
 });
 
 function bindEngineViewportControls() {
-  const targets = [els.engine, els.engineCad].filter(Boolean);
+  const targets = [els.engine, els.engineCad, els.transparentEngine].filter(Boolean);
   if (!targets.length) return;
-  const shell = targets[0].closest(".engine-schematic");
 
   const stopDrag = (event) => {
     if (!state.engineView.dragging) return;
     state.engineView.dragging = false;
-    shell?.classList.remove("is-dragging");
+    targets.forEach((canvas) => {
+      canvas.closest(".engine-schematic, .transparent-viewport")?.classList.remove("is-dragging");
+    });
     const target = event?.currentTarget;
     if (event?.pointerId !== undefined && target?.hasPointerCapture?.(event.pointerId)) {
       target.releasePointerCapture(event.pointerId);
@@ -2288,7 +2697,7 @@ function bindEngineViewportControls() {
       state.engineView.dragging = true;
       state.engineView.lastX = event.clientX;
       state.engineView.lastY = event.clientY;
-      shell?.classList.add("is-dragging");
+      canvas.closest(".engine-schematic, .transparent-viewport")?.classList.add("is-dragging");
       canvas.setPointerCapture?.(event.pointerId);
       event.preventDefault();
     });
@@ -2303,6 +2712,7 @@ function bindEngineViewportControls() {
       state.engineView.pitch = clamp(state.engineView.pitch + dy * 0.0055, -0.58, 0.58);
       updateEngineViewReadout();
       drawEngineTwin();
+      drawTransparentEngineTwin();
     });
 
     canvas.addEventListener("pointerup", stopDrag);
@@ -2316,6 +2726,7 @@ function bindEngineViewportControls() {
         state.engineView.zoom = clamp(state.engineView.zoom * scale, 0.72, 1.55);
         updateEngineViewReadout();
         drawEngineTwin();
+        drawTransparentEngineTwin();
       },
       { passive: false },
     );
@@ -2337,11 +2748,13 @@ function bindEngineViewportControls() {
         event.preventDefault();
         updateEngineViewReadout();
         drawEngineTwin();
+        drawTransparentEngineTwin();
       }
     });
   });
 
   els.engineReset?.addEventListener("click", resetEngineView);
+  els.transparentReset?.addEventListener("click", resetEngineView);
   updateEngineViewReadout();
 }
 
@@ -2379,6 +2792,7 @@ window.addEventListener("resize", () => {
   drawWaveform();
   drawTrend();
   drawEngineTwin();
+  drawTransparentEngineTwin();
 });
 
 bindEngineViewportControls();
@@ -2386,4 +2800,5 @@ initEngineCad();
 setScenario("nominal");
 loadTrainedEdgeModel();
 requestAnimationFrame(() => drawEngineTwin());
+requestAnimationFrame(() => drawTransparentEngineTwin());
 setInterval(tick, frameMs);

@@ -1,9 +1,9 @@
 :root {
   color-scheme: dark;
-  --bg: #101211;
-  --surface: #181b19;
-  --surface-2: #20251f;
-  --line: #344035;
+  --bg: #070908;
+  --surface: #121614;
+  --surface-2: #1a201c;
+  --line: #2c3b32;
   --text: #f0f5ef;
   --muted: #9eaa9f;
   --green: #63d98f;
@@ -11,7 +11,7 @@
   --amber: #f1b84d;
   --red: #ef665f;
   --violet: #a98cff;
-  --shadow: 0 20px 50px rgba(0, 0, 0, 0.26);
+  --shadow: 0 20px 50px rgba(0, 0, 0, 0.34);
   --radius: 8px;
 }
 
@@ -23,8 +23,9 @@ body {
   margin: 0;
   min-height: 100vh;
   background:
-    linear-gradient(120deg, rgba(87, 217, 208, 0.08), transparent 38%),
-    radial-gradient(circle at 85% 8%, rgba(241, 184, 77, 0.08), transparent 28%),
+    linear-gradient(120deg, rgba(87, 217, 208, 0.08), transparent 34%),
+    radial-gradient(circle at 86% 8%, rgba(241, 184, 77, 0.08), transparent 24%),
+    radial-gradient(circle at 18% 88%, rgba(169, 140, 255, 0.05), transparent 28%),
     var(--bg);
   color: var(--text);
   font-family:
@@ -91,7 +92,9 @@ h2 {
 .metric,
 .panel {
   border: 1px solid var(--line);
-  background: rgba(24, 27, 25, 0.92);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.035), transparent 38%),
+    rgba(18, 22, 20, 0.94);
   box-shadow: var(--shadow);
 }
 
@@ -954,6 +957,15 @@ h2 {
   overflow: hidden;
 }
 
+.chamber-panel,
+.transparent-viewport {
+  border-color: rgba(87, 217, 208, 0.22);
+  background:
+    linear-gradient(145deg, rgba(87, 217, 208, 0.055), transparent 36%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent),
+    rgba(6, 8, 8, 0.96);
+}
+
 .panel-header {
   display: flex;
   align-items: center;
@@ -987,7 +999,14 @@ h2 {
 }
 
 .waterfall-frame {
-  min-height: 410px;
+  min-height: 500px;
+  border-color: rgba(87, 217, 208, 0.24);
+  background:
+    radial-gradient(circle at 58% 42%, rgba(241, 184, 77, 0.07), transparent 30%),
+    #020303;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.025),
+    inset 0 0 80px rgba(0, 0, 0, 0.82);
 }
 
 canvas {
@@ -997,16 +1016,11 @@ canvas {
 }
 
 #waterfallCanvas {
-  height: 410px;
+  height: 500px;
 }
 
 .risk-zones {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  display: grid;
-  grid-template-columns: 45% 30% 25%;
-  opacity: 0.92;
+  display: none;
 }
 
 .zone {
@@ -1041,6 +1055,75 @@ canvas {
   padding: 10px 3px 0;
   color: var(--muted);
   font-size: 0.72rem;
+}
+
+.transparent-page.active {
+  display: grid;
+  gap: 14px;
+}
+
+.transparent-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 0.32fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.transparent-viewport {
+  position: relative;
+  min-height: 560px;
+  padding: 0;
+  overflow: hidden;
+  cursor: grab;
+}
+
+.transparent-viewport::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 38% 46%, rgba(87, 217, 208, 0.08), transparent 28%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent 34%);
+  z-index: 1;
+}
+
+.transparent-engine-canvas {
+  z-index: 2;
+  height: 100%;
+}
+
+.transparent-viewport.is-dragging {
+  cursor: grabbing;
+}
+
+.transparent-stack {
+  display: grid;
+  gap: 10px;
+}
+
+.transparent-card {
+  min-height: 150px;
+  display: grid;
+  align-content: center;
+  gap: 8px;
+}
+
+.transparent-card span {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+.transparent-card strong {
+  font-size: 1.2rem;
+}
+
+.transparent-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.45;
 }
 
 .intelligence-panel {
@@ -1371,7 +1454,8 @@ tbody tr:first-child td {
   .training-grid,
   .training-stats,
   .system-diagram,
-  .system-metrics {
+  .system-metrics,
+  .transparent-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -1429,7 +1513,8 @@ tbody tr:first-child td {
   .training-grid,
   .training-stats,
   .system-diagram,
-  .system-metrics {
+  .system-metrics,
+  .transparent-grid {
     grid-template-columns: 1fr;
   }
 
@@ -1443,7 +1528,11 @@ tbody tr:first-child td {
   }
 
   #waterfallCanvas {
-    height: 330px;
+    height: 360px;
+  }
+
+  .waterfall-frame {
+    min-height: 360px;
   }
 
   .frequency-scale {
@@ -1457,6 +1546,10 @@ tbody tr:first-child td {
 
   .engine-schematic.is-3d {
     min-height: 300px;
+  }
+
+  .transparent-viewport {
+    min-height: 360px;
   }
 
   .engine-canvas {
