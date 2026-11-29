@@ -200,6 +200,50 @@ h2 {
   line-height: 1.05;
 }
 
+.hero-copy {
+  margin: 12px 0 0;
+  max-width: 620px;
+  color: var(--muted);
+  font-size: 1.02rem;
+  line-height: 1.5;
+}
+
+.overview-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-color: rgba(87, 217, 208, 0.32);
+  background: linear-gradient(105deg, rgba(87, 217, 208, 0.09), rgba(18, 22, 20, 0.94) 60%);
+}
+
+.overview-callout strong {
+  display: block;
+  max-width: 850px;
+  font-size: 1.08rem;
+  line-height: 1.5;
+}
+
+.overview-callout button {
+  flex: 0 0 auto;
+  min-height: 42px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0 18px;
+  background: var(--cyan);
+  color: #071211;
+  font-weight: 850;
+  cursor: pointer;
+}
+
+.overview-secondary {
+  opacity: 0.88;
+}
+
+.overview-secondary .quick-card {
+  min-height: 88px;
+}
+
 .overview-status {
   display: grid;
   place-items: center;
@@ -232,7 +276,7 @@ h2 {
 }
 
 .flow-step {
-  min-height: 190px;
+  min-height: 158px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 16px;
@@ -244,7 +288,7 @@ h2 {
   place-items: center;
   width: 34px;
   height: 34px;
-  margin-bottom: 18px;
+  margin-bottom: 12px;
   border-radius: 50%;
   background: var(--cyan);
   color: #071211;
@@ -966,6 +1010,25 @@ h2 {
     rgba(6, 8, 8, 0.96);
 }
 
+.dashboard .intelligence-panel {
+  gap: 11px;
+}
+
+.dashboard .risk-gauge {
+  width: min(176px, 62vw);
+}
+
+.dashboard .status-block p,
+.dashboard .recommendation p {
+  font-size: 0.84rem;
+}
+
+.dashboard .metric-grid .metric:nth-child(n + 5) {
+  min-height: 72px;
+  background: rgba(12, 15, 13, 0.72);
+  box-shadow: none;
+}
+
 .panel-header {
   display: flex;
   align-items: center;
@@ -1524,6 +1587,11 @@ tbody tr:first-child td {
 
   .panel-header {
     align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .overview-callout {
+    align-items: stretch;
     flex-direction: column;
   }
 

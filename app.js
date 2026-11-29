@@ -1169,6 +1169,59 @@ function drawFlangeBolts(context, camera, x, radius, boltRadius, material) {
   });
 }
 
+function drawCombustionFlow(context, camera, risk, frequencyRatio, transparent) {
+  const now = state.time * (3.2 + risk * 2.5);
+  const alpha = (transparent ? 0.42 : 0.56) + risk * 0.22;
+  const centerY = project3d({ x: -0.15, y: 0, z: -0.62 }, camera);
+  const flowColor = risk > 0.72 ? "255, 91, 43" : risk > 0.42 ? "255, 151, 49" : "255, 194, 93";
+
+  context.save();
+  context.globalCompositeOperation = "screen";
+  const core = context.createLinearGradient(centerY.x - camera.scale * 1.2, 0, centerY.x + camera.scale * 2.3, 0);
+  core.addColorStop(0, `rgba(255, 82, 28, ${alpha * 0.36})`);
+  core.addColorStop(0.12, `rgba(255, 174, 58, ${alpha * 0.76})`);
+  core.addColorStop(0.48, `rgba(255, 218, 123, ${alpha * 0.82})`);
+  core.addColorStop(0.78, `rgba(255, 137, 46, ${alpha * 0.58})`);
+  core.addColorStop(1, "rgba(255, 87, 36, 0.02)");
+  context.fillStyle = core;
+  context.beginPath();
+  context.ellipse(centerY.x + camera.scale * 0.28, centerY.y, camera.scale * 1.82, camera.scale * (0.20 + risk * 0.07), 0, 0, Math.PI * 2);
+  context.fill();
+
+  for (let i = 0; i < 5; i += 1) {
+    const phase = (now * 0.48 + i / 5) % 1;
+    const x = -1.72 + phase * 4.15;
+    const wobble = Math.sin(now * 1.8 + i * 2.2) * (0.035 + risk * 0.045);
+    const p = project3d({ x, y: wobble, z: -0.66 }, camera);
+    const tail = project3d({ x: x - (0.18 + risk * 0.08), y: wobble * 0.55, z: -0.66 }, camera);
+    context.strokeStyle = `rgba(${flowColor}, ${alpha * (1 - phase * 0.34)})`;
+    context.lineWidth = Math.max(2, camera.scale * (0.022 + (1 - phase) * 0.014));
+    context.lineCap = "round";
+    context.shadowColor = `rgba(${flowColor}, 0.85)`;
+    context.shadowBlur = camera.scale * 0.11;
+    context.beginPath();
+    context.moveTo(tail.x, tail.y);
+    context.lineTo(p.x, p.y);
+    context.stroke();
+  }
+
+  const jetBase = project3d({ x: 2.62, y: 0, z: 0 }, camera);
+  const jetTip = project3d({ x: 3.72, y: 0, z: 0 }, camera);
+  const jetWidth = camera.scale * (0.26 + risk * 0.08) * (0.88 + Math.sin(now * 1.4) * 0.1);
+  const jet = context.createLinearGradient(jetBase.x, jetBase.y, jetTip.x, jetTip.y);
+  jet.addColorStop(0, `rgba(255, 217, 142, ${alpha * 0.86})`);
+  jet.addColorStop(0.3, `rgba(255, 139, 57, ${alpha * 0.62})`);
+  jet.addColorStop(1, "rgba(255, 79, 32, 0)");
+  context.fillStyle = jet;
+  context.beginPath();
+  context.moveTo(jetBase.x, jetBase.y - jetWidth * 0.38);
+  context.quadraticCurveTo(jetTip.x - camera.scale * 0.28, jetTip.y - jetWidth * 0.24, jetTip.x, jetTip.y);
+  context.quadraticCurveTo(jetTip.x - camera.scale * 0.28, jetTip.y + jetWidth * 0.24, jetBase.x, jetBase.y + jetWidth * 0.38);
+  context.closePath();
+  context.fill();
+  context.restore();
+}
+
 function drawEngineTwin({
   risk = state.risk,
   mode = state.dominant,
@@ -1405,6 +1458,8 @@ function drawEngineTwin({
   context.arc(lobeCenter.x, lobeCenter.y, lobeRadius, 0, Math.PI * 2);
   context.fill();
 
+  drawCombustionFlow(context, camera, riskValue, frequencyRatio, false);
+
   context.save();
   context.strokeStyle = rgba(color, 0.58 + riskValue * 0.28);
   context.lineWidth = Math.max(2, width / 780);
@@ -1603,6 +1658,8 @@ function drawTransparentEngineTwin({
   context.beginPath();
   context.arc(lobeCenter.x, lobeCenter.y, lobeRadius, 0, Math.PI * 2);
   context.fill();
+
+  drawCombustionFlow(context, camera, riskValue, frequencyRatio, true);
 
   context.strokeStyle = rgba(color, 0.68);
   context.lineWidth = Math.max(2, width / 760);
