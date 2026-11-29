@@ -2025,14 +2025,28 @@ async function initEngineCad() {
     blueprintRenderer.toneMapping = THREE.ACESFilmicToneMapping;
     blueprintRenderer.toneMappingExposure = 1.2;
     blueprintRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    const blueprintMaterial = new THREE.MeshBasicMaterial({ color: 0x07528a, transparent: true, opacity: 0.78 });
+    const blueprintMaterial = new THREE.MeshBasicMaterial({ color: 0x0b5894, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false });
     const blueprintEdges = new THREE.Group();
+    const blueprintWire = new THREE.Group();
     root.traverse((object) => {
       if (!object.isMesh) return;
       const edges = new THREE.EdgesGeometry(object.geometry, 24);
-      blueprintEdges.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x39c9ff, transparent: true, opacity: 0.92 })));
+      const edgeLines = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x67ddff, transparent: true, opacity: 0.98 }));
+      edgeLines.position.copy(object.position);
+      edgeLines.rotation.copy(object.rotation);
+      edgeLines.scale.copy(object.scale);
+      blueprintEdges.add(edgeLines);
+      const meshLines = new THREE.LineSegments(
+        new THREE.WireframeGeometry(object.geometry),
+        new THREE.LineBasicMaterial({ color: 0x168acb, transparent: true, opacity: 0.42 }),
+      );
+      meshLines.position.copy(object.position);
+      meshLines.rotation.copy(object.rotation);
+      meshLines.scale.copy(object.scale);
+      blueprintWire.add(meshLines);
     });
-    scene.add(blueprintEdges);
+    root.add(blueprintEdges);
+    root.add(blueprintWire);
 
     state.engineCad.api = {
       THREE,
@@ -2041,6 +2055,7 @@ async function initEngineCad() {
       blueprintRenderer,
       blueprintMaterial,
       blueprintEdges,
+      blueprintWire,
       scene,
       camera,
       root,
@@ -2066,7 +2081,7 @@ function renderEngineCad({
   transparent = false,
 } = {}) {
   if (!state.engineCad.ready || !state.engineCad.api) return;
-  const { THREE, renderer, transparentRenderer, blueprintRenderer, blueprintMaterial, blueprintEdges, scene, camera, materials, parts, target } = state.engineCad.api;
+  const { THREE, renderer, transparentRenderer, blueprintRenderer, blueprintMaterial, blueprintEdges, blueprintWire, scene, camera, materials, parts, target } = state.engineCad.api;
   const useBlueprint = document.getElementById("view-blueprint")?.classList.contains("active");
   const useTransparent = !useBlueprint && (transparent || document.getElementById("view-transparent")?.classList.contains("active"));
   const canvas = useBlueprint ? document.getElementById("blueprintEngineCanvas") : useTransparent ? els.transparentEngine : els.engineCad;
@@ -2076,6 +2091,8 @@ function renderEngineCad({
   if (rect.width < 2 || rect.height < 2) return;
 
   activeRenderer.setSize(rect.width, rect.height, false);
+  scene.background.set(useBlueprint ? 0x031326 : 0x090a0a);
+  scene.fog.color.set(useBlueprint ? 0x031326 : 0x090a0a);
   camera.aspect = rect.width / rect.height;
   camera.updateProjectionMatrix();
 
@@ -2117,6 +2134,7 @@ function renderEngineCad({
     part.material = useBlueprint ? blueprintMaterial : materials[part === parts.chamberShell ? "shell" : part === parts.chamberLiner || part === parts.throat ? "liner" : part === parts.injector ? "injector" : "nozzle"];
   });
   blueprintEdges.visible = useBlueprint;
+  blueprintWire.visible = useBlueprint;
   materials.shell.color.set(useBlueprint ? 0x147db6 : standardSurfaceColors.shell);
   materials.liner.color.set(useBlueprint ? 0x0d5f9a : standardSurfaceColors.liner);
   parts.riskGlow.position.set(modeX, 0, 0);
