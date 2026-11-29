@@ -1585,19 +1585,23 @@ function drawTransparentEngineTwin({
     drawProjectedPolyline(context, [{ x, y: 1.08, z: -1.9 }, { x, y: 1.08, z: 1.9 }], camera, "rgba(87, 217, 208, 0.055)");
   }
 
+  const pipeSteel = "rgba(175, 184, 178, 0.76)";
+  const cryoBlue = "rgba(133, 202, 232, 0.74)";
+  const copperPipe = "rgba(183, 118, 73, 0.78)";
   drawProjectedPipe(context, camera, [
-    { x: -2.52, y: 0.55, z: 0.45 },
-    { x: -2.02, y: 0.86, z: 0.38 },
-    { x: -1.22, y: 0.82, z: 0.24 },
-    { x: -0.74, y: 0.5, z: 0.34 },
-    { x: -0.14, y: 0.46, z: 0.43 },
-  ], "rgba(198, 210, 205, 0.55)", Math.max(2.4, width / 430), "rgba(255, 255, 255, 0.08)");
+    { x: -2.75, y: -0.52, z: -0.52 }, { x: -2.25, y: -0.92, z: -0.46 },
+    { x: -1.55, y: -1.02, z: -0.32 }, { x: -1.1, y: -0.66, z: -0.42 },
+    { x: -1.62, y: -0.34, z: -0.5 },
+  ], cryoBlue, Math.max(3, width / 330), "rgba(115, 145, 150, 0.32)");
   drawProjectedPipe(context, camera, [
-    { x: -1.15, y: -0.82, z: 0.38 },
-    { x: -0.56, y: -0.72, z: 0.48 },
-    { x: 0.12, y: -0.54, z: 0.46 },
-    { x: 0.74, y: -0.42, z: 0.32 },
-  ], "rgba(215, 132, 78, 0.62)", Math.max(2.5, width / 440), "rgba(215, 132, 78, 0.2)");
+    { x: -2.5, y: 0.55, z: 0.44 }, { x: -2.02, y: 0.88, z: 0.36 },
+    { x: -1.25, y: 0.84, z: 0.22 }, { x: -0.82, y: 0.54, z: 0.32 },
+    { x: -0.18, y: 0.48, z: 0.42 },
+  ], pipeSteel, Math.max(2.5, width / 390), "rgba(255, 255, 255, 0.08)");
+  drawProjectedPipe(context, camera, [
+    { x: -1.12, y: -0.82, z: 0.38 }, { x: -0.58, y: -0.74, z: 0.48 },
+    { x: 0.12, y: -0.54, z: 0.46 }, { x: 0.72, y: -0.42, z: 0.32 },
+  ], copperPipe, Math.max(2.5, width / 430), "rgba(184, 116, 69, 0.24)");
 
   drawTube(context, camera, {
     x0: -2.9,
@@ -1606,16 +1610,16 @@ function drawTransparentEngineTwin({
     r1: 0.72,
     baseColor: "#28312d",
     accentColor: "#c6d2cd",
-    alpha: 0.46,
+    alpha: 0.72,
   });
   drawTube(context, camera, {
     x0: -2.05,
     x1: 1.35,
     r0: 0.66,
     r1: 0.66,
-    baseColor: "#9aa19b",
+    baseColor: "#8b928c",
     accentColor: "#eef5ef",
-    alpha: 0.24,
+    alpha: 0.44,
   });
   drawTube(context, camera, {
     x0: -1.84,
@@ -1624,7 +1628,7 @@ function drawTransparentEngineTwin({
     r1: 0.39,
     baseColor: riskValue > 0.72 ? "#d79a63" : "#b87445",
     accentColor: "#f1b84d",
-    alpha: 0.18,
+    alpha: 0.34,
   });
   drawTube(context, camera, {
     x0: 1.3,
@@ -1633,13 +1637,17 @@ function drawTransparentEngineTwin({
     r1: 0.84,
     baseColor: "#30383a",
     accentColor: "#c6d2cd",
-    alpha: 0.2,
+    alpha: 0.36,
   });
 
-  [-2.05, -1.3, -0.54, 0.26, 1.3, 2.65].forEach((x, index) => {
-    const radius = index === 5 ? 0.84 : index === 4 ? 0.48 : 0.68;
-    drawProjectedPolyline(context, ringPoints(x, radius, 96), camera, index > 3 ? "rgba(198, 210, 205, 0.36)" : "rgba(87, 217, 208, 0.32)", Math.max(1.2, width / 850), true);
+  [-1.92, -1.48, -1.04, -0.6, -0.16, 0.28, 0.72, 1.12].forEach((x, index) => {
+    drawProjectedPolyline(context, ringPoints(x, 0.675, 88), camera, index % 2 === 0 ? "rgba(220, 218, 202, 0.22)" : "rgba(184, 116, 69, 0.2)", Math.max(1, width / 980), true);
   });
+  drawProjectedPolyline(context, ringPoints(-2.05, 0.71, 88), camera, "rgba(174, 183, 176, 0.68)", Math.max(1.5, width / 720), true);
+  drawProjectedPolyline(context, ringPoints(1.3, 0.48, 88), camera, "rgba(183, 118, 73, 0.72)", Math.max(1.5, width / 720), true);
+  drawProjectedPolyline(context, ringPoints(2.65, 0.84, 96), camera, "rgba(180, 184, 176, 0.58)", Math.max(1.8, width / 690), true);
+  drawFlangeBolts(context, camera, -2.05, 0.73, 0.024, { injectorAccent: "#aeb7b0" });
+  drawFlangeBolts(context, camera, 1.3, 0.5, 0.018, { injectorAccent: "#aeb7b0" });
 
   context.save();
   context.globalCompositeOperation = "lighter";
