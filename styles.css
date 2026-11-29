@@ -1700,6 +1700,129 @@ tbody tr:first-child td {
   }
 }
 
+/* Cinematic flight-safety presentation */
+.overview-hero {
+  position: relative;
+  isolation: isolate;
+  min-height: 270px;
+  overflow: hidden;
+  align-items: flex-end;
+  padding: 34px 38px;
+  border: 1px solid rgba(152, 207, 231, 0.22);
+  border-left: 3px solid #e05f4e;
+  background:
+    radial-gradient(ellipse at 78% 2%, rgba(255, 174, 103, 0.42), transparent 25%),
+    radial-gradient(ellipse at 66% 14%, rgba(89, 154, 198, 0.42), transparent 48%),
+    linear-gradient(180deg, #31495c 0%, #1b3d57 38%, #0a1b2b 79%, #081219 100%);
+}
+
+.overview-hero::before {
+  content: "";
+  position: absolute;
+  inset: 35% -4% -1px 28%;
+  z-index: -1;
+  opacity: 0.48;
+  background:
+    radial-gradient(ellipse at 58% 20%, rgba(197, 213, 215, 0.72), transparent 25%),
+    radial-gradient(ellipse at 72% 45%, rgba(89, 120, 139, 0.68), transparent 38%),
+    linear-gradient(174deg, transparent 0 38%, rgba(4, 13, 20, 0.78) 39% 100%);
+  filter: blur(12px);
+  transform: skewY(-5deg);
+}
+
+.overview-hero::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 1px;
+  background: linear-gradient(90deg, #e05f4e 0 9%, rgba(127, 189, 220, 0.5) 9% 72%, transparent);
+}
+
+.overview-hero > div:first-child { max-width: 700px; }
+.overview-hero .eyebrow { color: #c4d6df; }
+.overview-hero h2 { font-size: clamp(2.25rem, 4.3vw, 4rem); max-width: 650px; }
+.overview-hero .hero-copy { color: rgba(230, 239, 243, 0.82); max-width: 540px; }
+
+.overview-status {
+  position: relative;
+  z-index: 1;
+  border-color: rgba(197, 226, 239, 0.28);
+  background: rgba(3, 15, 25, 0.66);
+  backdrop-filter: blur(10px);
+}
+
+.overview-status span { color: #b8cdd7; }
+
+.blueprint-viewport {
+  background:
+    radial-gradient(ellipse at 55% 52%, rgba(0, 155, 255, 0.2), transparent 50%),
+    linear-gradient(180deg, #071a2b, #03101c 70%, #02080e);
+}
+
+.blueprint-viewport::before {
+  background-image:
+    linear-gradient(rgba(71, 185, 242, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(71, 185, 242, 0.07) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 45%, transparent 30%, rgba(0, 3, 8, 0.46) 100%);
+  background-size: 34px 34px, 34px 34px, 100% 100%;
+  mask-image: none;
+}
+
+.blueprint-live-indicator,
+.blueprint-mode-label {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: rgba(208, 235, 248, 0.82);
+  font-size: 0.68rem;
+  font-weight: 850;
+  letter-spacing: 0;
+  text-shadow: 0 1px 8px #00101d;
+  pointer-events: none;
+}
+
+.blueprint-live-indicator {
+  left: 20px;
+  top: 19px;
+}
+
+.blueprint-live-indicator i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff9d4f;
+  box-shadow: 0 0 14px #ff6c32;
+  animation: liveBlink 1.2s ease-in-out infinite;
+}
+
+.blueprint-live-indicator span {
+  color: #64e4ff;
+}
+
+.blueprint-mode-label {
+  left: 20px;
+  bottom: 18px;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.blueprint-mode-label span { color: rgba(167, 204, 225, 0.64); font-size: 0.6rem; }
+.blueprint-mode-label strong { color: #8deaff; font-size: 0.9rem; }
+
+@keyframes liveBlink {
+  50% { opacity: 0.38; }
+}
+
+@media (max-width: 680px) {
+  .overview-hero { min-height: 250px; padding: 22px; }
+  .overview-hero h2 { font-size: 2.15rem; }
+  .blueprint-live-indicator { left: 12px; top: 54px; font-size: 0.58rem; }
+  .blueprint-mode-label { left: 12px; bottom: 12px; }
+}
+
 /* Refined operations interface */
 :root {
   --bg: #070b0a;
@@ -1982,4 +2105,94 @@ tbody tr:first-child td {
   .overview-workflow { grid-template-columns: 1fr; }
   .overview-workflow .flow-step { min-height: 72px; border-right: 0; border-bottom: 1px solid rgba(160, 190, 178, 0.12); }
   .overview-workflow .flow-step:last-child { border-bottom: 0; }
+}
+
+/* Final presentation layer */
+.overview-hero {
+  position: relative;
+  isolation: isolate;
+  min-height: 270px;
+  overflow: hidden;
+  align-items: flex-end;
+  padding: 34px 38px;
+  border: 1px solid rgba(152, 207, 231, 0.22);
+  border-left: 3px solid #e05f4e;
+  background:
+    radial-gradient(ellipse at 78% 2%, rgba(255, 174, 103, 0.42), transparent 25%),
+    radial-gradient(ellipse at 66% 14%, rgba(89, 154, 198, 0.42), transparent 48%),
+    linear-gradient(180deg, #31495c 0%, #1b3d57 38%, #0a1b2b 79%, #081219 100%);
+}
+
+.overview-hero::before {
+  content: "";
+  position: absolute;
+  inset: 35% -4% -1px 28%;
+  z-index: -1;
+  opacity: 0.48;
+  background:
+    radial-gradient(ellipse at 58% 20%, rgba(197, 213, 215, 0.72), transparent 25%),
+    radial-gradient(ellipse at 72% 45%, rgba(89, 120, 139, 0.68), transparent 38%),
+    linear-gradient(174deg, transparent 0 38%, rgba(4, 13, 20, 0.78) 39% 100%);
+  filter: blur(12px);
+  transform: skewY(-5deg);
+}
+
+.overview-hero::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: linear-gradient(90deg, #e05f4e 0 9%, rgba(127, 189, 220, 0.5) 9% 72%, transparent);
+}
+
+.overview-hero > div:first-child { max-width: 700px; }
+.overview-hero .eyebrow { color: #c4d6df; }
+.overview-hero h2 { font-size: clamp(2.25rem, 4.3vw, 4rem); max-width: 650px; }
+.overview-hero .hero-copy { color: rgba(230, 239, 243, 0.82); max-width: 540px; }
+.overview-status { border-color: rgba(197, 226, 239, 0.28); background: rgba(3, 15, 25, 0.66); backdrop-filter: blur(10px); }
+.overview-status span { color: #b8cdd7; }
+
+.blueprint-viewport {
+  background:
+    radial-gradient(ellipse at 55% 52%, rgba(0, 155, 255, 0.2), transparent 50%),
+    linear-gradient(180deg, #071a2b, #03101c 70%, #02080e);
+}
+
+.blueprint-viewport::before {
+  background-image:
+    linear-gradient(rgba(71, 185, 242, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(71, 185, 242, 0.07) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 45%, transparent 30%, rgba(0, 3, 8, 0.46) 100%);
+  background-size: 34px 34px, 34px 34px, 100% 100%;
+  mask-image: none;
+}
+
+.blueprint-live-indicator,
+.blueprint-mode-label {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: rgba(208, 235, 248, 0.82);
+  font-size: 0.68rem;
+  font-weight: 850;
+  text-shadow: 0 1px 8px #00101d;
+  pointer-events: none;
+}
+
+.blueprint-live-indicator { left: 20px; top: 19px; }
+.blueprint-live-indicator i { width: 8px; height: 8px; border-radius: 50%; background: #ff9d4f; box-shadow: 0 0 14px #ff6c32; animation: liveBlink 1.2s ease-in-out infinite; }
+.blueprint-live-indicator span { color: #64e4ff; }
+.blueprint-mode-label { left: 20px; bottom: 18px; align-items: flex-start; flex-direction: column; gap: 4px; }
+.blueprint-mode-label span { color: rgba(167, 204, 225, 0.64); font-size: 0.6rem; }
+.blueprint-mode-label strong { color: #8deaff; font-size: 0.9rem; }
+
+@keyframes liveBlink { 50% { opacity: 0.38; } }
+
+@media (max-width: 680px) {
+  .overview-hero { min-height: 250px; padding: 22px; }
+  .overview-hero h2 { font-size: 2.15rem; }
+  .blueprint-live-indicator { left: 12px; top: 54px; font-size: 0.58rem; }
+  .blueprint-mode-label { left: 12px; bottom: 12px; }
 }

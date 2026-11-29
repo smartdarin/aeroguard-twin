@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AeroGuard Twin | SIL Prototype</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="styles.css?v=20261129-ui-next" />
+    <link rel="stylesheet" href="styles.css?v=20261129-cinematic-ui" />
   </head>
   <body>
     <div class="app-shell">
@@ -240,6 +240,8 @@
         <section class="transparent-grid">
           <div class="panel transparent-viewport blueprint-viewport" aria-label="Blue CAD view of the cryogenic engine">
             <canvas id="blueprintEngineCanvas" class="engine-canvas transparent-engine-canvas" aria-label="Blue technical CAD engine view" tabindex="0"></canvas>
+            <div class="blueprint-live-indicator"><i aria-hidden="true"></i> COMBUSTION FLOW <span>LIVE</span></div>
+            <div class="blueprint-mode-label"><span>ACTIVE MODE</span><strong id="blueprintModeOverlay">--</strong></div>
             <div class="viewport-toolbar">
               <span class="viewport-pill" id="blueprintViewReadout">Yaw 20 | Pitch 8 | Zoom 100%</span>
               <button id="blueprintReset" type="button" aria-label="Reset blue CAD view">Reset</button>
@@ -524,6 +526,6 @@
       </main>
     </div>
 
-    <script src="app.js?v=20261129-ui-next"></script>
+    <script src="app.js?v=20261129-cinematic-ui"></script>
   </body>
 </html>

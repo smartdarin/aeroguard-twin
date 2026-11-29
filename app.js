@@ -2149,9 +2149,9 @@ function renderEngineCad({
   parts.flameHot.scale.set(0.78 + riskValue * 0.18, 0.075 + flamePulse * 0.012, 0.075 + flamePulse * 0.012);
   parts.exhaustFlame.material.opacity = (0.18 + riskValue * 0.28) * flamePulse;
   parts.exhaustFlame.scale.set(0.72 + riskValue * 0.34, 0.74 + flamePulse * 0.14, 0.72 + riskValue * 0.34);
-  parts.exhaustFlame.visible = !useBlueprint;
-  parts.flameCore.visible = !useBlueprint;
-  parts.flameHot.visible = !useBlueprint;
+  parts.exhaustFlame.visible = true;
+  parts.flameCore.visible = true;
+  parts.flameHot.visible = true;
 
   parts.acousticRings.forEach((ring, index) => {
     ring.position.x = modeX + (index - 1) * 0.1;
@@ -2594,6 +2594,8 @@ function updateUI(analysis) {
     blueprintRisk.textContent = `${riskDisplay}%`;
     blueprintRisk.style.color = color;
     blueprintMode.textContent = `${mode.name} at ${(displayFreq / 1000).toFixed(3)} kHz.`;
+    const modeOverlay = document.getElementById("blueprintModeOverlay");
+    if (modeOverlay) modeOverlay.textContent = `${mode.key} / ${(displayFreq / 1000).toFixed(2)} kHz`;
   }
   const chamberRiskClass =
     analysis.risk > 0.72 ? "risk-critical" :
