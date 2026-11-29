@@ -134,7 +134,7 @@ const ctx = {
   waveform: els.waveform.getContext("2d"),
   trend: els.trend.getContext("2d"),
   engine: els.engine.getContext("2d"),
-  transparentEngine: els.transparentEngine?.getContext("2d"),
+  transparentEngine: null,
 };
 
 const state = {
@@ -188,6 +188,7 @@ const state = {
     loading: false,
     failed: false,
     api: null,
+    transparentRenderer: null,
   },
 };
 
@@ -1555,6 +1556,10 @@ function drawTransparentEngineTwin({
   trim = state.controlTrim,
   action = "IDLE",
 } = {}) {
+  if (state.engineCad.ready && state.engineCad.api) {
+    renderEngineCad({ risk, mode, displayFreq, transparent: true });
+    return;
+  }
   const canvas = els.transparentEngine;
   const context = ctx.transparentEngine;
   if (!canvas || !context) return;
@@ -1961,6 +1966,27 @@ async function initEngineCad() {
     root.add(sensor);
     tube([[-0.35, 0.58, 0], [-0.35, 0.82, 0], [-0.18, 1.02, 0.18]], 0.014, materials.cryoPipe, 24);
 
+    const flameMaterial = (color, opacity) => new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const flameCore = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 24), flameMaterial(0xff8a32, 0.58));
+    flameCore.position.set(-0.02, 0, 0);
+    flameCore.scale.set(1.36, 0.22, 0.22);
+    root.add(flameCore);
+    const flameHot = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), flameMaterial(0xffe4a0, 0.72));
+    flameHot.position.set(-0.16, 0, 0);
+    flameHot.scale.set(0.86, 0.095, 0.095);
+    root.add(flameHot);
+    const exhaustFlame = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.45, 40, 1, true), flameMaterial(0xff9c46, 0.36));
+    exhaustFlame.rotation.z = -Math.PI / 2;
+    exhaustFlame.position.set(3.27, 0, 0);
+    root.add(exhaustFlame);
+
     scene.add(new THREE.HemisphereLight(0xe8f0ef, 0x050606, 2.3));
     const keyLight = new THREE.DirectionalLight(0xffffff, 3.3);
     keyLight.position.set(-3.5, -3.0, 4.4);
@@ -1978,14 +2004,26 @@ async function initEngineCad() {
     grid.material.transparent = true;
     scene.add(grid);
 
+    const transparentRenderer = new THREE.WebGLRenderer({
+      canvas: els.transparentEngine,
+      antialias: true,
+      alpha: false,
+      powerPreference: "high-performance",
+    });
+    transparentRenderer.outputColorSpace = THREE.SRGBColorSpace;
+    transparentRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+    transparentRenderer.toneMappingExposure = 1.15;
+    transparentRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
     state.engineCad.api = {
       THREE,
       renderer,
+      transparentRenderer,
       scene,
       camera,
       root,
       materials,
-      parts: { chamberShell, chamberLiner, injector, throat, nozzle, exitShadow, ribs, coolingLines, flanges, riskGlow, acousticRings, warmLight },
+      parts: { chamberShell, chamberLiner, injector, throat, nozzle, exitShadow, ribs, coolingLines, flanges, riskGlow, acousticRings, warmLight, flameCore, flameHot, exhaustFlame },
       target: new THREE.Vector3(0, 0, 0),
     };
     state.engineCad.ready = true;
@@ -2003,14 +2041,18 @@ function renderEngineCad({
   risk = state.risk,
   mode = state.dominant,
   displayFreq,
+  transparent = false,
 } = {}) {
-  if (!state.engineCad.ready || !state.engineCad.api || !els.engineCad) return;
-  const { THREE, renderer, scene, camera, materials, parts, target } = state.engineCad.api;
-  const canvas = els.engineCad;
+  if (!state.engineCad.ready || !state.engineCad.api) return;
+  const { THREE, renderer, transparentRenderer, scene, camera, materials, parts, target } = state.engineCad.api;
+  const useTransparent = transparent || document.getElementById("view-transparent")?.classList.contains("active");
+  const canvas = useTransparent ? els.transparentEngine : els.engineCad;
+  const activeRenderer = useTransparent ? transparentRenderer : renderer;
+  if (!canvas || !activeRenderer) return;
   const rect = canvas.getBoundingClientRect();
   if (rect.width < 2 || rect.height < 2) return;
 
-  renderer.setSize(rect.width, rect.height, false);
+  activeRenderer.setSize(rect.width, rect.height, false);
   camera.aspect = rect.width / rect.height;
   camera.updateProjectionMatrix();
 
@@ -2034,12 +2076,21 @@ function renderEngineCad({
   materials.ringGlow.opacity = riskValue < 0.25 ? 0.015 : 0.08 + riskValue * 0.32;
   materials.liner.emissive.set(riskValue > 0.72 ? 0x5a120e : riskValue > 0.46 ? 0x3b2208 : 0x1a1007);
   materials.liner.color.set(riskValue > 0.72 ? 0xd79a63 : 0xb87445);
-  parts.chamberShell.material.opacity = 0.94 + riskValue * 0.03;
+  materials.shell.transparent = useTransparent;
+  materials.shell.opacity = useTransparent ? 0.16 : 0.94 + riskValue * 0.03;
+  materials.shell.depthWrite = !useTransparent;
   parts.riskGlow.position.set(modeX, 0, 0);
   parts.riskGlow.scale.set(0.72 + riskValue * 0.78 + pulse * riskValue * 0.08, 0.32 + riskValue * 0.18, 0.32 + riskValue * 0.18);
   parts.warmLight.color.copy(color);
   parts.warmLight.intensity = 0.55 + riskValue * 1.9;
   parts.warmLight.position.x = modeX;
+  const flamePulse = 0.92 + Math.sin(state.time * 14) * 0.08;
+  parts.flameCore.material.opacity = (0.34 + riskValue * 0.3) * flamePulse;
+  parts.flameHot.material.opacity = (0.48 + riskValue * 0.26) * flamePulse;
+  parts.flameCore.scale.set(1.28 + riskValue * 0.24, 0.18 + riskValue * 0.035 + flamePulse * 0.025, 0.18 + riskValue * 0.035);
+  parts.flameHot.scale.set(0.78 + riskValue * 0.18, 0.075 + flamePulse * 0.012, 0.075 + flamePulse * 0.012);
+  parts.exhaustFlame.material.opacity = (0.18 + riskValue * 0.28) * flamePulse;
+  parts.exhaustFlame.scale.set(0.72 + riskValue * 0.34, 0.74 + flamePulse * 0.14, 0.72 + riskValue * 0.34);
 
   parts.acousticRings.forEach((ring, index) => {
     ring.position.x = modeX + (index - 1) * 0.1;
@@ -2047,7 +2098,7 @@ function renderEngineCad({
     ring.scale.set(0.1, scale, scale);
   });
 
-  renderer.render(scene, camera);
+  activeRenderer.render(scene, camera);
 }
 
 function drawGrid(context, width, height) {
@@ -2731,7 +2782,9 @@ function setView(viewName) {
     });
   } else if (viewName === "transparent") {
     requestAnimationFrame(() => {
-      drawTransparentEngineTwin();
+      initEngineCad();
+      if (state.engineCad.ready) renderEngineCad({ transparent: true });
+      else drawTransparentEngineTwin();
     });
   }
 }
