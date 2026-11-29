@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AeroGuard Twin | SIL Prototype</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="styles.css?v=20261129-transparent-shell2" />
+    <link rel="stylesheet" href="styles.css?v=20261129-blue-cad" />
   </head>
   <body>
     <div class="app-shell">
@@ -38,6 +38,7 @@
         <button class="active" type="button" data-view-target="overview">Overview</button>
         <button type="button" data-view-target="system">System View</button>
         <button type="button" data-view-target="transparent">Transparent Twin</button>
+        <button type="button" data-view-target="blueprint">Blue CAD View</button>
         <button type="button" data-view-target="training">CFD + AI Model</button>
         <button type="button" data-view-target="console">Operator Console</button>
       </nav>
@@ -230,6 +231,27 @@
               <strong id="transparentTrim">dO/F --</strong>
               <p id="transparentAction">Load a replay to watch the safety loop.</p>
             </article>
+          </aside>
+        </section>
+      </main>
+
+      <main class="view-page transparent-page" id="view-blueprint">
+        <section class="panel system-intro transparent-intro">
+          <div><p class="eyebrow">Blue CAD visualization</p><h2>Engine geometry view</h2></div>
+          <p>Same rotating engine model, rendered with blue technical surfaces and illuminated CAD edge lines.</p>
+        </section>
+        <section class="transparent-grid">
+          <div class="panel transparent-viewport blueprint-viewport" aria-label="Blue CAD view of the cryogenic engine">
+            <canvas id="blueprintEngineCanvas" class="engine-canvas transparent-engine-canvas" aria-label="Blue technical CAD engine view" tabindex="0"></canvas>
+            <div class="viewport-toolbar">
+              <span class="viewport-pill" id="blueprintViewReadout">Yaw 20 | Pitch 8 | Zoom 100%</span>
+              <button id="blueprintReset" type="button" aria-label="Reset blue CAD view">Reset</button>
+            </div>
+          </div>
+          <aside class="transparent-stack">
+            <article class="panel transparent-card"><span>View style</span><strong>Blue CAD edge render</strong><p>Metallic blue surfaces with a cyan technical outline.</p></article>
+            <article class="panel transparent-card"><span>Live risk</span><strong id="blueprintRisk">--</strong><p id="blueprintMode">Waiting for telemetry replay.</p></article>
+            <article class="panel transparent-card"><span>Engine model</span><strong>Shared 3D twin</strong><p>Rotation and scale follow the System View.</p></article>
           </aside>
         </section>
       </main>
@@ -505,6 +527,6 @@
       </main>
     </div>
 
-    <script src="app.js?v=20261129-transparent-shell2"></script>
+    <script src="app.js?v=20261129-blue-cad"></script>
   </body>
 </html>

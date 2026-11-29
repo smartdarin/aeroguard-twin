@@ -189,6 +189,7 @@ const state = {
     failed: false,
     api: null,
     transparentRenderer: null,
+    blueprintRenderer: null,
   },
 };
 
@@ -972,7 +973,7 @@ function updateEngineViewReadout() {
   const pitch = Math.round((state.engineView.pitch * 180) / Math.PI);
   const zoom = Math.round(state.engineView.zoom * 100);
   const label = `Yaw ${yaw} | Pitch ${pitch} | Zoom ${zoom}%`;
-  [els.engineViewReadout, els.transparentViewReadout].forEach((readout) => {
+  [els.engineViewReadout, els.transparentViewReadout, document.getElementById("blueprintViewReadout")].forEach((readout) => {
     if (readout) readout.textContent = label;
   });
 }
@@ -2014,11 +2015,32 @@ async function initEngineCad() {
     transparentRenderer.toneMapping = THREE.ACESFilmicToneMapping;
     transparentRenderer.toneMappingExposure = 1.15;
     transparentRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const blueprintRenderer = new THREE.WebGLRenderer({
+      canvas: document.getElementById("blueprintEngineCanvas"),
+      antialias: true,
+      alpha: false,
+      powerPreference: "high-performance",
+    });
+    blueprintRenderer.outputColorSpace = THREE.SRGBColorSpace;
+    blueprintRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+    blueprintRenderer.toneMappingExposure = 1.2;
+    blueprintRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const blueprintMaterial = new THREE.MeshBasicMaterial({ color: 0x07528a, transparent: true, opacity: 0.78 });
+    const blueprintEdges = new THREE.Group();
+    root.traverse((object) => {
+      if (!object.isMesh) return;
+      const edges = new THREE.EdgesGeometry(object.geometry, 24);
+      blueprintEdges.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x39c9ff, transparent: true, opacity: 0.92 })));
+    });
+    scene.add(blueprintEdges);
 
     state.engineCad.api = {
       THREE,
       renderer,
       transparentRenderer,
+      blueprintRenderer,
+      blueprintMaterial,
+      blueprintEdges,
       scene,
       camera,
       root,
@@ -2044,10 +2066,11 @@ function renderEngineCad({
   transparent = false,
 } = {}) {
   if (!state.engineCad.ready || !state.engineCad.api) return;
-  const { THREE, renderer, transparentRenderer, scene, camera, materials, parts, target } = state.engineCad.api;
-  const useTransparent = transparent || document.getElementById("view-transparent")?.classList.contains("active");
-  const canvas = useTransparent ? els.transparentEngine : els.engineCad;
-  const activeRenderer = useTransparent ? transparentRenderer : renderer;
+  const { THREE, renderer, transparentRenderer, blueprintRenderer, blueprintMaterial, blueprintEdges, scene, camera, materials, parts, target } = state.engineCad.api;
+  const useBlueprint = document.getElementById("view-blueprint")?.classList.contains("active");
+  const useTransparent = !useBlueprint && (transparent || document.getElementById("view-transparent")?.classList.contains("active"));
+  const canvas = useBlueprint ? document.getElementById("blueprintEngineCanvas") : useTransparent ? els.transparentEngine : els.engineCad;
+  const activeRenderer = useBlueprint ? blueprintRenderer : useTransparent ? transparentRenderer : renderer;
   if (!canvas || !activeRenderer) return;
   const rect = canvas.getBoundingClientRect();
   if (rect.width < 2 || rect.height < 2) return;
@@ -2084,6 +2107,18 @@ function renderEngineCad({
   materials.liner.opacity = useTransparent ? 0.34 : 1;
   materials.liner.depthWrite = !useTransparent;
   materials.liner.side = useTransparent ? THREE.DoubleSide : THREE.FrontSide;
+  const standardSurfaceColors = {
+    shell: 0x868d88,
+    liner: riskValue > 0.72 ? 0xd79a63 : 0xb87445,
+    injector: 0x343b38,
+    nozzle: 0x22272a,
+  };
+  [parts.chamberShell, parts.chamberLiner, parts.injector, parts.nozzle, parts.throat].forEach((part) => {
+    part.material = useBlueprint ? blueprintMaterial : materials[part === parts.chamberShell ? "shell" : part === parts.chamberLiner || part === parts.throat ? "liner" : part === parts.injector ? "injector" : "nozzle"];
+  });
+  blueprintEdges.visible = useBlueprint;
+  materials.shell.color.set(useBlueprint ? 0x147db6 : standardSurfaceColors.shell);
+  materials.liner.color.set(useBlueprint ? 0x0d5f9a : standardSurfaceColors.liner);
   parts.riskGlow.position.set(modeX, 0, 0);
   parts.riskGlow.scale.set(0.72 + riskValue * 0.78 + pulse * riskValue * 0.08, 0.32 + riskValue * 0.18, 0.32 + riskValue * 0.18);
   parts.warmLight.color.copy(color);
@@ -2096,6 +2131,9 @@ function renderEngineCad({
   parts.flameHot.scale.set(0.78 + riskValue * 0.18, 0.075 + flamePulse * 0.012, 0.075 + flamePulse * 0.012);
   parts.exhaustFlame.material.opacity = (0.18 + riskValue * 0.28) * flamePulse;
   parts.exhaustFlame.scale.set(0.72 + riskValue * 0.34, 0.74 + flamePulse * 0.14, 0.72 + riskValue * 0.34);
+  parts.exhaustFlame.visible = !useBlueprint;
+  parts.flameCore.visible = !useBlueprint;
+  parts.flameHot.visible = !useBlueprint;
 
   parts.acousticRings.forEach((ring, index) => {
     ring.position.x = modeX + (index - 1) * 0.1;
@@ -2532,6 +2570,13 @@ function updateUI(analysis) {
   els.transparentMode.textContent = `${mode.name} pressure lobe at ${(displayFreq / 1000).toFixed(3)} kHz.`;
   els.transparentTrim.textContent = `dO/F ${state.controlTrim.toFixed(3)}`;
   els.transparentAction.textContent = `${els.systemAction.textContent} command mirrors the edge safety loop.`;
+  const blueprintRisk = document.getElementById("blueprintRisk");
+  const blueprintMode = document.getElementById("blueprintMode");
+  if (blueprintRisk) {
+    blueprintRisk.textContent = `${riskDisplay}%`;
+    blueprintRisk.style.color = color;
+    blueprintMode.textContent = `${mode.name} at ${(displayFreq / 1000).toFixed(3)} kHz.`;
+  }
   const chamberRiskClass =
     analysis.risk > 0.72 ? "risk-critical" :
     analysis.risk > 0.42 ? "risk-watch" :
@@ -2791,6 +2836,11 @@ function setView(viewName) {
       if (state.engineCad.ready) renderEngineCad({ transparent: true });
       else drawTransparentEngineTwin();
     });
+  } else if (viewName === "blueprint") {
+    requestAnimationFrame(() => {
+      initEngineCad();
+      renderEngineCad();
+    });
   }
 }
 
@@ -2799,7 +2849,7 @@ document.querySelectorAll("[data-view-target]").forEach((button) => {
 });
 
 function bindEngineViewportControls() {
-  const targets = [els.engine, els.engineCad, els.transparentEngine].filter(Boolean);
+  const targets = [els.engine, els.engineCad, els.transparentEngine, document.getElementById("blueprintEngineCanvas")].filter(Boolean);
   if (!targets.length) return;
 
   const stopDrag = (event) => {
@@ -2878,6 +2928,7 @@ function bindEngineViewportControls() {
 
   els.engineReset?.addEventListener("click", resetEngineView);
   els.transparentReset?.addEventListener("click", resetEngineView);
+  document.getElementById("blueprintReset")?.addEventListener("click", resetEngineView);
   updateEngineViewReadout();
 }
 

@@ -1156,6 +1156,21 @@ canvas {
   height: 100%;
 }
 
+.blueprint-viewport {
+  border-color: rgba(57, 201, 255, 0.44);
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(0, 112, 190, 0.2), transparent 48%),
+    linear-gradient(150deg, #06182b, #02080f 72%);
+}
+
+.blueprint-viewport::before {
+  background-image:
+    linear-gradient(rgba(57, 201, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(57, 201, 255, 0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: linear-gradient(90deg, transparent, black 20%, black 80%, transparent);
+}
+
 .transparent-viewport.is-dragging {
   cursor: grabbing;
 }
