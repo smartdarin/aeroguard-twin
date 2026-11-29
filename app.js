@@ -2077,8 +2077,13 @@ function renderEngineCad({
   materials.liner.emissive.set(riskValue > 0.72 ? 0x5a120e : riskValue > 0.46 ? 0x3b2208 : 0x1a1007);
   materials.liner.color.set(riskValue > 0.72 ? 0xd79a63 : 0xb87445);
   materials.shell.transparent = useTransparent;
-  materials.shell.opacity = useTransparent ? 0.16 : 0.94 + riskValue * 0.03;
+  materials.shell.opacity = useTransparent ? 0.07 : 0.94 + riskValue * 0.03;
   materials.shell.depthWrite = !useTransparent;
+  materials.shell.side = useTransparent ? THREE.DoubleSide : THREE.FrontSide;
+  materials.liner.transparent = useTransparent;
+  materials.liner.opacity = useTransparent ? 0.34 : 1;
+  materials.liner.depthWrite = !useTransparent;
+  materials.liner.side = useTransparent ? THREE.DoubleSide : THREE.FrontSide;
   parts.riskGlow.position.set(modeX, 0, 0);
   parts.riskGlow.scale.set(0.72 + riskValue * 0.78 + pulse * riskValue * 0.08, 0.32 + riskValue * 0.18, 0.32 + riskValue * 0.18);
   parts.warmLight.color.copy(color);
