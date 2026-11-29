@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AeroGuard Twin | SIL Prototype</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="styles.css?v=20261129-blue-wireframe" />
+    <link rel="stylesheet" href="styles.css?v=20261129-ui-next" />
   </head>
   <body>
     <div class="app-shell">
@@ -56,32 +56,29 @@
             </div>
         </section>
 
-        <section class="flow-grid" aria-label="How the prototype works">
+        <section class="overview-workflow" aria-label="Live safety workflow">
           <article class="flow-step">
-            <span>1</span>
-            <strong>CFD pressure traces</strong>
-            <p>Fluent pressure-monitor files provide high-frequency chamber pressure history.</p>
+            <span class="workflow-index">01</span>
+            <div><strong>Sense</strong><p>Chamber pressure telemetry</p></div>
           </article>
           <article class="flow-step">
-            <span>2</span>
-            <strong>Windowed acoustic features</strong>
-            <p>Each pressure window is converted into RMS, growth, peak-to-peak, and L2/T1/T2 spectral energy.</p>
+            <span class="workflow-index">02</span>
+            <div><strong>Classify</strong><p>Acoustic mode and instability risk</p></div>
           </article>
           <article class="flow-step">
-            <span>3</span>
-            <strong>CFD-trained edge model</strong>
-            <p>A lightweight model predicts instability risk and selects the dominant acoustic mode.</p>
-          </article>
-          <article class="flow-step">
-            <span>4</span>
-            <strong>Bounded dO/F correction</strong>
-            <p>The console recommends a small oxidizer-fuel trim when resonance risk rises.</p>
+            <span class="workflow-index">03</span>
+            <div><strong>Respond</strong><p>Bounded control recommendation</p></div>
           </article>
         </section>
 
         <section class="overview-callout panel">
-          <div><span class="eyebrow">Explore the engine</span><strong>Open System View for the rotating 3D twin, or Transparent Twin to see the acoustic field inside.</strong></div>
-          <button type="button" data-view-target="system">View 3D twin</button>
+          <div class="overview-callout-copy"><span class="eyebrow">Engine visualization</span><strong>Inspect the same live twin in three views.</strong></div>
+          <div class="overview-actions">
+            <button type="button" data-view-target="system">3D system</button>
+            <button type="button" data-view-target="transparent">Cutaway</button>
+            <button type="button" data-view-target="blueprint">Blue CAD</button>
+          </div>
+          <button class="overview-console-link" type="button" data-view-target="console">Open operator console</button>
         </section>
 
         <section class="quick-grid overview-secondary">
@@ -527,6 +524,6 @@
       </main>
     </div>
 
-    <script src="app.js?v=20261129-blue-wireframe"></script>
+    <script src="app.js?v=20261129-ui-next"></script>
   </body>
 </html>

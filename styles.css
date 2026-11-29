@@ -1699,3 +1699,287 @@ tbody tr:first-child td {
     height: 48px;
   }
 }
+
+/* Refined operations interface */
+:root {
+  --bg: #070b0a;
+  --surface: #111715;
+  --surface-2: #18211e;
+  --line: #2b3934;
+  --cyan: #55dfd2;
+  --blueprint: #39c9ff;
+  --radius: 7px;
+}
+
+.app-shell {
+  width: min(1680px, calc(100% - 48px));
+  padding-top: 22px;
+}
+
+.topbar {
+  align-items: center;
+  padding: 4px 0 18px;
+  border-bottom: 1px solid rgba(160, 190, 178, 0.14);
+}
+
+.topbar h1 {
+  font-size: clamp(2.2rem, 4vw, 3.6rem);
+  line-height: 1;
+}
+
+.topbar .eyebrow {
+  color: var(--cyan);
+  margin-bottom: 8px;
+}
+
+.system-strip {
+  min-width: min(600px, 100%);
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow: hidden;
+  background: rgba(17, 23, 21, 0.94);
+}
+
+.strip-item {
+  min-height: 66px;
+  border: 0;
+  border-right: 1px solid rgba(160, 190, 178, 0.12);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.strip-item:last-child { border-right: 0; }
+
+.view-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  gap: 4px;
+  margin: 0 0 18px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(160, 190, 178, 0.12);
+  background: rgba(7, 11, 10, 0.94);
+  backdrop-filter: blur(14px);
+}
+
+.view-tabs button {
+  min-height: 38px;
+  border-radius: 5px;
+  border-color: transparent;
+  padding: 0 15px;
+  color: #acb9b2;
+  font-size: 0.82rem;
+  transition: color 150ms ease, background 150ms ease, border-color 150ms ease;
+}
+
+.view-tabs button:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.view-tabs button.active {
+  color: #06110f;
+  background: var(--cyan);
+  box-shadow: 0 0 18px rgba(85, 223, 210, 0.18);
+}
+
+.panel {
+  border-color: rgba(130, 160, 148, 0.2);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.025), transparent 48%), #111715;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
+}
+
+.overview-page.active { gap: 12px; }
+
+.overview-hero {
+  min-height: 190px;
+  padding: 26px 30px;
+  border-left: 3px solid var(--cyan);
+  background:
+    radial-gradient(ellipse at 80% 45%, rgba(85, 223, 210, 0.08), transparent 35%),
+    linear-gradient(120deg, #131b18, #0e1412 72%);
+}
+
+.overview-hero h2 {
+  max-width: 700px;
+  font-size: clamp(1.9rem, 3.2vw, 3rem);
+  line-height: 1.06;
+}
+
+.overview-status {
+  width: 138px;
+  border-radius: 8px;
+  aspect-ratio: auto;
+  min-height: 112px;
+  border-color: rgba(85, 223, 210, 0.25);
+  background: rgba(5, 13, 11, 0.58);
+}
+
+.overview-status strong { font-size: 2rem; }
+
+.overview-workflow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow: hidden;
+  background: rgba(14, 20, 18, 0.76);
+}
+
+.overview-workflow .flow-step {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-height: 90px;
+  border: 0;
+  border-right: 1px solid rgba(160, 190, 178, 0.12);
+  border-radius: 0;
+  padding: 16px 20px;
+  background: transparent;
+}
+
+.overview-workflow .flow-step:last-child { border-right: 0; }
+
+.workflow-index {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  margin: 0;
+  border: 1px solid rgba(85, 223, 210, 0.32);
+  border-radius: 50%;
+  color: var(--cyan);
+  background: rgba(85, 223, 210, 0.07);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.overview-workflow .flow-step strong {
+  font-size: 0.95rem;
+}
+
+.overview-workflow .flow-step p {
+  margin-top: 3px;
+  font-size: 0.82rem;
+}
+
+.overview-callout {
+  display: grid;
+  grid-template-columns: minmax(200px, 0.85fr) auto auto;
+  align-items: center;
+  gap: 20px;
+  padding: 18px 20px;
+  background: linear-gradient(100deg, rgba(85, 223, 210, 0.075), rgba(17, 23, 21, 0.95) 50%);
+}
+
+.overview-callout-copy strong {
+  display: block;
+  font-size: 1rem;
+}
+
+.overview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.overview-actions button,
+.overview-console-link {
+  min-height: 38px;
+  border: 1px solid rgba(85, 223, 210, 0.25);
+  border-radius: 5px;
+  padding: 0 12px;
+  color: var(--cyan);
+  background: rgba(85, 223, 210, 0.06);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.overview-actions button:hover,
+.overview-console-link:hover {
+  color: #06110f;
+  background: var(--cyan);
+}
+
+.overview-console-link {
+  border-color: transparent;
+  color: #06110f;
+  background: var(--cyan);
+  white-space: nowrap;
+}
+
+.overview-secondary .quick-card {
+  min-height: 78px;
+  border-radius: 5px;
+  box-shadow: none;
+}
+
+.system-intro {
+  padding: 20px 24px;
+}
+
+.system-intro h2 { font-size: 1.65rem; }
+
+.transparent-viewport,
+.engine-schematic.is-3d {
+  border-radius: 7px;
+  box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.52);
+}
+
+.viewport-toolbar {
+  top: 12px;
+  right: 12px;
+}
+
+.viewport-pill,
+.viewport-toolbar button {
+  min-height: 32px;
+  border-radius: 5px;
+  background: rgba(6, 12, 10, 0.88);
+}
+
+.transparent-card {
+  min-height: 132px;
+  box-shadow: none;
+}
+
+.transparent-card strong { font-size: 1.05rem; }
+
+.metric-grid .metric,
+.system-metrics .quick-card {
+  border-radius: 5px;
+  box-shadow: none;
+}
+
+.chamber-panel { padding: 18px; }
+
+.chamber-panel h2,
+.intelligence-panel h2,
+.controls-panel h2,
+.plot-panel h2 { font-size: 1.05rem; }
+
+.canvas-frame,
+.plot-panel canvas,
+.table-wrap { border-radius: 5px; }
+
+@media (max-width: 900px) {
+  .overview-callout { grid-template-columns: 1fr; }
+  .overview-actions { order: 2; }
+  .overview-console-link { justify-self: start; }
+}
+
+@media (max-width: 680px) {
+  .app-shell { width: calc(100% - 20px); }
+  .system-strip { min-width: 0; }
+  .strip-item { padding: 10px; min-height: 60px; }
+  .view-tabs { top: 0; }
+  .view-tabs button { padding: 0 11px; }
+  .overview-hero { padding: 20px; }
+  .overview-status { width: 100%; min-height: 68px; grid-template-columns: auto auto; gap: 10px; }
+  .overview-workflow { grid-template-columns: 1fr; }
+  .overview-workflow .flow-step { min-height: 72px; border-right: 0; border-bottom: 1px solid rgba(160, 190, 178, 0.12); }
+  .overview-workflow .flow-step:last-child { border-bottom: 0; }
+}
