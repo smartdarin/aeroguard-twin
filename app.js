@@ -2080,9 +2080,9 @@ async function initEngineCad() {
       startX: 2.72,
       length: 1.28,
       profile: (t) => (0.44 + 0.08 * Math.sin(Math.PI * t)) * (1 - smooth01(0.7, 1, t)),
-      startColor: 0xffffff,
+      startColor: 0xd8f3ff,
       endColor: 0x8ccfff,
-      opacity: 0.54,
+      opacity: 0.28,
       segments: 60,
       radialSegments: 36,
     });
@@ -2209,7 +2209,7 @@ function renderEngineCad({
   const blueprintTargetX = useBlueprint ? 1.32 : 0;
   const baseDistance = useBlueprint ? 6.35 : 4.9;
   const distance = (baseDistance * narrowViewportBoost) / state.engineView.zoom;
-  camera.position.set(blueprintTargetX + Math.sin(yaw) * distance, Math.sin(pitch) * distance + 0.2, Math.cos(yaw) * distance);
+  camera.position.set(Math.sin(yaw) * distance, Math.sin(pitch) * distance + 0.2, Math.cos(yaw) * distance);
   camera.lookAt(blueprintTargetX, 0, 0);
 
   const riskValue = clamp(risk, 0.02, 0.99);
@@ -2258,11 +2258,11 @@ function renderEngineCad({
   animateFlowSurface(parts.exhaustSheath, state.time + 0.42, flowTurbulence * 1.35);
   animateFlowSurface(parts.exhaustCore, state.time + 0.6, flowTurbulence);
   parts.reactionSheath.material.opacity = 0.31 * flowPulse;
-  parts.reactionCore.material.opacity = 0.62 * flowPulse;
-  parts.exhaustSheath.material.opacity = 0.22 * flowPulse;
-  parts.exhaustCore.material.opacity = 0.5 * flowPulse;
+  parts.reactionCore.material.opacity = 0.52 * flowPulse;
+  parts.exhaustSheath.material.opacity = 0.14 * flowPulse;
+  parts.exhaustCore.material.opacity = 0.26 * flowPulse;
   parts.plumeShockRings.forEach((ring, index) => {
-    ring.material.opacity = (0.08 + 0.055 * (0.5 + 0.5 * Math.sin(state.time * 7 - index * 0.9))) * flowPulse;
+    ring.material.opacity = (0.045 + 0.045 * (0.5 + 0.5 * Math.sin(state.time * 7 - index * 0.9))) * flowPulse;
   });
 
   parts.acousticRings.forEach((ring, index) => {
