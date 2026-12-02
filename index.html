@@ -47,13 +47,44 @@
         <section class="panel overview-hero">
           <div>
             <p class="eyebrow">Software-in-the-loop architecture</p>
-          <h2>A live, simulated acoustic safety loop.</h2>
+          <h2>A simulated acoustic safety loop.</h2>
           <p class="hero-copy">Watch replay data flow through pressure features, model scoring, and a bounded control response.</p>
           </div>
             <div class="overview-status">
               <span>Replay risk</span>
             <strong id="overviewRisk">--</strong>
             </div>
+        </section>
+
+        <section class="panel evidence-panel" aria-labelledby="evidenceTitle">
+          <div class="evidence-heading">
+            <div>
+              <p class="eyebrow">Evidence and current limits</p>
+              <h2 id="evidenceTitle">A clear research baseline</h2>
+            </div>
+            <span class="prototype-stamp">SIL ONLY</span>
+          </div>
+          <div class="evidence-metrics">
+            <div><strong id="overviewTraces">4</strong><span>CFD pressure traces</span></div>
+            <div><strong id="overviewWindows">47</strong><span>Overlapping windows</span></div>
+            <div><strong id="overviewFeatures">9</strong><span>Model input features</span></div>
+            <div><strong id="overviewMae">0.030</strong><span>Training-fit MAE</span></div>
+          </div>
+          <p class="evidence-labels">Weak-label coverage: <strong id="overviewClasses">STABLE 6 · L2 36 · T1 5 · T2 0</strong></p>
+          <div class="evidence-notes">
+            <article>
+              <strong>What is demonstrated</strong>
+              <p>Pressure features feed a small neural network; the browser visualizes its risk estimate, mode band, and a bounded simulated control response.</p>
+            </article>
+            <article class="evidence-boundary">
+              <strong>What is not yet demonstrated</strong>
+              <p>Risk targets are weak labels derived from those same pressure features. The MAE is training fit, not held-out accuracy. Live replay synthesizes acoustic windows from CSV rows; it is not raw CFD streaming, hardware telemetry, or valve actuation. Source traces are about 100–500 kSa/s; the replay profile is nominally 48 kSa/s.</p>
+            </article>
+          </div>
+          <div class="validation-path">
+            <strong>Next validation gates</strong>
+            <span>Raw-sample replay · rate alignment · expert-labeled held-out CFD · hardware-in-the-loop · domain-transfer study</span>
+          </div>
         </section>
 
         <section class="overview-workflow" aria-label="Demonstrated simulation workflow">
@@ -96,36 +127,6 @@
           </article>
         </section>
 
-        <section class="panel evidence-panel" aria-labelledby="evidenceTitle">
-          <div class="evidence-heading">
-            <div>
-              <p class="eyebrow">Evidence and current limits</p>
-              <h2 id="evidenceTitle">A clear research baseline</h2>
-            </div>
-            <span class="prototype-stamp">SIL ONLY</span>
-          </div>
-          <div class="evidence-metrics">
-            <div><strong id="overviewTraces">4</strong><span>CFD pressure traces</span></div>
-            <div><strong id="overviewWindows">47</strong><span>Overlapping windows</span></div>
-            <div><strong id="overviewFeatures">9</strong><span>Model input features</span></div>
-            <div><strong id="overviewMae">0.030</strong><span>Training-fit MAE</span></div>
-          </div>
-          <p class="evidence-labels">Weak-label coverage: <strong id="overviewClasses">STABLE 6 · L2 36 · T1 5 · T2 0</strong></p>
-          <div class="evidence-notes">
-            <article>
-              <strong>What is demonstrated</strong>
-              <p>Pressure features feed a small neural network; the browser visualizes its risk estimate, mode band, and a bounded simulated control response.</p>
-            </article>
-            <article class="evidence-boundary">
-              <strong>What is not yet demonstrated</strong>
-              <p>Risk targets are weak labels derived from those same pressure features. The MAE is training fit, not held-out accuracy. Live replay synthesizes acoustic windows from CSV rows; it is not raw CFD streaming, hardware telemetry, or valve actuation. Source traces are about 100–500 kSa/s; the replay profile is nominally 48 kSa/s.</p>
-            </article>
-          </div>
-          <div class="validation-path">
-            <strong>Next validation gates</strong>
-            <span>Raw-sample replay · rate alignment · expert-labeled held-out CFD · hardware-in-the-loop · domain-transfer study</span>
-          </div>
-        </section>
       </main>
 
       <main class="view-page system-page" id="view-system">
