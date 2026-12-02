@@ -2079,10 +2079,10 @@ async function initEngineCad() {
     const exhaustCore = createFlowSurface({
       startX: 2.72,
       length: 1.28,
-      profile: (t) => (0.44 + 0.08 * Math.sin(Math.PI * t)) * (1 - smooth01(0.7, 1, t)),
-      startColor: 0xd8f3ff,
-      endColor: 0x8ccfff,
-      opacity: 0.28,
+      profile: (t) => (0.18 + 0.035 * Math.sin(Math.PI * t)) * (1 - smooth01(0.7, 1, t)),
+      startColor: 0xc4eaff,
+      endColor: 0x72bce8,
+      opacity: 0.36,
       segments: 60,
       radialSegments: 36,
     });
@@ -2252,7 +2252,7 @@ function renderEngineCad({
   parts.warmLight.intensity = 0.55 + riskValue * 1.9;
   parts.warmLight.position.x = modeX;
   const flowPulse = 0.97 + Math.sin(state.time * 8) * 0.03;
-  const flowTurbulence = 0.02 + riskValue * 0.045;
+  const flowTurbulence = 0.045 + riskValue * 0.07;
   animateFlowSurface(parts.reactionSheath, state.time, flowTurbulence);
   animateFlowSurface(parts.reactionCore, state.time + 0.18, flowTurbulence * 0.72);
   animateFlowSurface(parts.exhaustSheath, state.time + 0.42, flowTurbulence * 1.35);
@@ -2261,6 +2261,7 @@ function renderEngineCad({
   parts.reactionCore.material.opacity = 0.52 * flowPulse;
   parts.exhaustSheath.material.opacity = 0.14 * flowPulse;
   parts.exhaustCore.material.opacity = 0.26 * flowPulse;
+  parts.exhaustCore.material.blending = THREE.NormalBlending;
   parts.plumeShockRings.forEach((ring, index) => {
     ring.material.opacity = (0.045 + 0.045 * (0.5 + 0.5 * Math.sin(state.time * 7 - index * 0.9))) * flowPulse;
   });
