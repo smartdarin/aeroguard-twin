@@ -273,14 +273,14 @@
           <div class="panel transparent-viewport blueprint-viewport" aria-label="Blue CAD view of the cryogenic engine">
             <canvas id="blueprintEngineCanvas" class="engine-canvas transparent-engine-canvas" aria-label="Blue technical CAD engine view" tabindex="0"></canvas>
             <div class="blueprint-live-indicator"><i aria-hidden="true"></i> SIMULATED FLOW <span>ACTIVE</span></div>
-            <div class="blueprint-mode-label"><span>ACTIVE MODE</span><strong id="blueprintModeOverlay">--</strong></div>
+            <div class="blueprint-mode-label"><span>ILLUSTRATIVE MODE SHAPE</span><strong id="blueprintModeOverlay">--</strong><em id="blueprintHotspotDetail">Waiting for replay</em></div>
             <div class="viewport-toolbar">
               <span class="viewport-pill" id="blueprintViewReadout">Yaw 20 | Pitch 8 | Zoom 100%</span>
               <button id="blueprintReset" type="button" aria-label="Reset blue CAD view">Reset</button>
             </div>
           </div>
           <aside class="transparent-stack">
-            <article class="panel transparent-card"><span>View style</span><strong>Blue CAD edge render</strong><p>Animated hydrogen-rich reaction core and expanding exhaust plume. Flow is illustrative, not CFD-resolved.</p></article>
+            <article class="panel transparent-card"><span>View style</span><strong>Blue CAD edge render</strong><p>Animated exhaust flow with mode-specific chamber hotspots. Markers illustrate the mode shape; they are not CFD-resolved nodal data.</p></article>
             <article class="panel transparent-card"><span>Replay risk</span><strong id="blueprintRisk">--</strong><p id="blueprintMode">Waiting for telemetry replay.</p></article>
             <article class="panel transparent-card"><span>Engine model</span><strong>Shared 3D twin</strong><p>Rotation and scale follow the System View.</p></article>
           </aside>
@@ -559,6 +559,6 @@
       </main>
     </div>
 
-    <script src="app.js?v=20261202-plume-v6"></script>
+    <script src="app.js?v=20261202-plume-v7"></script>
   </body>
 </html>

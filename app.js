@@ -1878,7 +1878,7 @@ async function initEngineCad() {
       const t = clamp((value - edge0) / (edge1 - edge0), 0, 1);
       return t * t * (3 - 2 * t);
     };
-    const createFlowSurface = ({ startX, length, profile, startColor, endColor, opacity, blending = THREE.AdditiveBlending, segments = 64, radialSegments = 40 }) => {
+    const createFlowSurface = ({ startX, length, profile, startColor, endColor, opacity, blending = THREE.AdditiveBlending, segments = 64, radialSegments = 40, angularStart = 0, angularSpan = Math.PI * 2 }) => {
       const positions = [];
       const flowCoordinates = [];
       const colors = [];
@@ -1889,7 +1889,7 @@ async function initEngineCad() {
       for (let i = 0; i <= segments; i += 1) {
         const t = i / segments;
         for (let j = 0; j <= radialSegments; j += 1) {
-          const angle = (j / radialSegments) * Math.PI * 2;
+          const angle = angularStart + (j / radialSegments) * angularSpan;
           const radius = profile(t);
           positions.push(t * length, Math.cos(angle) * radius, Math.sin(angle) * radius);
           flowCoordinates.push(t, angle);
@@ -2035,8 +2035,64 @@ async function initEngineCad() {
     const acousticRings = [0, 1, 2].map((index) => {
       const ring = torusX(-0.45 + index * 0.1, 0.38, 0.009, materials.ringGlow, 96);
       ring.scale.x = 0.1;
+      ring.userData.noBlueprint = true;
       return ring;
     });
+
+    const createHotspot = (position, color, size = 0.075) => {
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(size * 1.9, 20, 14), new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity: 0.34,
+        blending: THREE.AdditiveBlending,
+        depthTest: false,
+        depthWrite: false,
+      }));
+      const core = new THREE.Mesh(new THREE.SphereGeometry(size, 20, 14), new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthTest: false,
+        depthWrite: false,
+      }));
+      [halo, core].forEach((mesh, index) => {
+        mesh.position.set(...position);
+        mesh.renderOrder = 20 + index;
+        mesh.userData.noBlueprint = true;
+        root.add(mesh);
+      });
+      return { halo, core };
+    };
+    const modeHotspots = {
+      L2: {
+        bands: [
+          torusX(-0.83, 0.405, 0.026, new THREE.MeshBasicMaterial({ color: 0x57d9d0, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false }), 96),
+          torusX(-0.16, 0.405, 0.026, new THREE.MeshBasicMaterial({ color: 0x57d9d0, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false }), 96),
+        ],
+        points: [],
+      },
+      T1: {
+        bands: [],
+        points: [
+          createHotspot([-0.48, 0.27, 0.23], 0xf1b84d, 0.078),
+          createHotspot([-0.48, -0.27, -0.23], 0xff8053, 0.078),
+        ],
+      },
+      T2: {
+        bands: [],
+        points: [
+          createHotspot([-0.48, 0.25, 0.25], 0xef665f, 0.072),
+          createHotspot([-0.48, -0.25, -0.25], 0x8c75ff, 0.072),
+          createHotspot([-0.48, 0.25, -0.25], 0xff9b63, 0.072),
+          createHotspot([-0.48, -0.25, 0.25], 0x70bfff, 0.072),
+        ],
+      },
+    };
+    Object.values(modeHotspots).forEach(({ bands }) => bands.forEach((band) => {
+      band.renderOrder = 20;
+      band.userData.noBlueprint = true;
+    }));
 
     const sensor = new THREE.Mesh(new THREE.SphereGeometry(0.07, 18, 12), materials.ringGlow);
     sensor.position.set(-0.35, 0.67, 0);
@@ -2061,22 +2117,22 @@ async function initEngineCad() {
       segments: 56,
       radialSegments: 32,
     });
-    const exhaustSheath = createFlowSurface({
+    const exhaustSheaths = [0.15, 2.24, 4.34].map((angularStart) => createFlowSurface({
       startX: 2.7,
-      length: 1.72,
+      length: 1.78,
       profile: (t) => {
-        const taper = 1 - smooth01(0.68, 1, t);
-        const shockCells = 0.98 + 0.035 * Math.cos(t * Math.PI * 2 * 3.2);
-        const expansion = 1 + 0.12 * Math.sin(Math.PI * Math.min(1, t / 0.9));
-        return Math.max(0.012, expansion * shockCells * taper);
+        const shockCells = 1 + 0.045 * Math.cos(t * Math.PI * 2 * 3.2);
+        return (0.5 + 0.58 * t) * shockCells;
       },
-      startColor: 0x8fcfff,
-      endColor: 0x176da7,
-      opacity: 0.24,
-      blending: THREE.NormalBlending,
+      startColor: 0x62baf1,
+      endColor: 0x1f70b1,
+      opacity: 0.22,
+      blending: THREE.AdditiveBlending,
       segments: 72,
-      radialSegments: 48,
-    });
+      radialSegments: 22,
+      angularStart,
+      angularSpan: 1.78,
+    }));
     const exhaustCore = createFlowSurface({
       startX: 2.72,
       length: 1.28,
@@ -2168,7 +2224,7 @@ async function initEngineCad() {
       camera,
       root,
       materials,
-      parts: { chamberShell, chamberLiner, injector, throat, nozzle, exitShadow, ribs, coolingLines, flanges, riskGlow, acousticRings, warmLight, reactionSheath, reactionCore, exhaustSheath, exhaustCore, plumeShockRings },
+      parts: { chamberShell, chamberLiner, injector, throat, nozzle, exitShadow, ribs, coolingLines, flanges, riskGlow, acousticRings, modeHotspots, warmLight, reactionSheath, reactionCore, exhaustSheaths, exhaustCore, plumeShockRings },
       target: new THREE.Vector3(0, 0, 0),
     };
     state.engineCad.ready = true;
@@ -2215,9 +2271,7 @@ function renderEngineCad({
 
   const riskValue = clamp(risk, 0.02, 0.99);
   const color = new THREE.Color(riskColor(riskValue));
-  const freq = Number.isFinite(displayFreq) ? displayFreq : (mode?.freq ?? modes[0].freq);
-  const frequencyRatio = clamp((freq - minFreq) / (maxFreq - minFreq), 0, 1);
-  const modeX = -0.9 + frequencyRatio * 1.05;
+  const modeX = -0.48;
   const pulse = 0.5 + Math.sin(state.time * 5.8) * 0.5;
 
   materials.riskGlow.color.copy(color);
@@ -2256,21 +2310,33 @@ function renderEngineCad({
   const flowTurbulence = 0.045 + riskValue * 0.07;
   animateFlowSurface(parts.reactionSheath, state.time, flowTurbulence);
   animateFlowSurface(parts.reactionCore, state.time + 0.18, flowTurbulence * 0.72);
-  animateFlowSurface(parts.exhaustSheath, state.time + 0.42, flowTurbulence * 1.35);
+  parts.exhaustSheaths.forEach((mesh, index) => animateFlowSurface(mesh, state.time + 0.42 + index * 0.17, flowTurbulence * 1.5));
   animateFlowSurface(parts.exhaustCore, state.time + 0.6, flowTurbulence);
   parts.reactionSheath.material.opacity = 0.31 * flowPulse;
   parts.reactionCore.material.opacity = 0.52 * flowPulse;
-  parts.exhaustSheath.material.opacity = 0.14 * flowPulse;
+  parts.exhaustSheaths.forEach((mesh) => { mesh.material.opacity = 0.18 * flowPulse; });
   parts.exhaustCore.material.opacity = 0.26 * flowPulse;
   parts.exhaustCore.material.blending = THREE.NormalBlending;
   parts.plumeShockRings.forEach((ring, index) => {
     ring.material.opacity = (0.045 + 0.045 * (0.5 + 0.5 * Math.sin(state.time * 7 - index * 0.9))) * flowPulse;
   });
 
-  parts.acousticRings.forEach((ring, index) => {
-    ring.position.x = modeX + (index - 1) * 0.1;
-    const scale = 0.82 + riskValue * 0.22 + Math.sin(state.time * 4 + index) * 0.025;
-    ring.scale.set(0.1, scale, scale);
+  parts.acousticRings.forEach((ring) => { ring.visible = false; });
+  Object.entries(parts.modeHotspots).forEach(([key, markerSet]) => {
+    const active = useBlueprint && key === mode?.key;
+    markerSet.bands.forEach((band, index) => {
+      band.visible = active;
+      band.material.opacity = active ? 0.5 + riskValue * 0.28 + Math.sin(state.time * 5 + index * 1.3) * 0.12 : 0;
+    });
+    markerSet.points.forEach(({ halo, core }, index) => {
+      halo.visible = active;
+      core.visible = active;
+      const beat = 0.5 + 0.5 * Math.sin(state.time * 5.5 + index * 1.1);
+      halo.material.opacity = active ? 0.18 + riskValue * 0.28 + beat * 0.12 : 0;
+      core.material.opacity = active ? 0.58 + riskValue * 0.3 : 0;
+      const pulseScale = 0.9 + beat * 0.2 + riskValue * 0.15;
+      halo.scale.setScalar(pulseScale);
+    });
   });
 
   activeRenderer.render(scene, camera);
@@ -2711,6 +2777,13 @@ function updateUI(analysis) {
     blueprintMode.textContent = `${mode.name} at ${(displayFreq / 1000).toFixed(3)} kHz.`;
     const modeOverlay = document.getElementById("blueprintModeOverlay");
     if (modeOverlay) modeOverlay.textContent = `${mode.key} / ${(displayFreq / 1000).toFixed(2)} kHz`;
+    const hotspotDetail = document.getElementById("blueprintHotspotDetail");
+    const modeShapeText = {
+      L2: "2 AXIAL PRESSURE LOBES",
+      T1: "2 OPPOSING TRANSVERSE LOBES",
+      T2: "4 TRANSVERSE PRESSURE LOBES",
+    };
+    if (hotspotDetail) hotspotDetail.textContent = modeShapeText[mode.key] || "MODE HOTSPOTS";
   }
   const chamberRiskClass =
     analysis.risk > 0.72 ? "risk-critical" :

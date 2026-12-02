@@ -2279,6 +2279,7 @@ tbody tr:first-child td {
 .blueprint-mode-label { left: 20px; bottom: 18px; align-items: flex-start; flex-direction: column; gap: 4px; }
 .blueprint-mode-label span { color: rgba(167, 204, 225, 0.64); font-size: 0.6rem; }
 .blueprint-mode-label strong { color: #8deaff; font-size: 0.9rem; }
+.blueprint-mode-label em { color: rgba(208, 235, 248, 0.76); font-size: 0.62rem; font-style: normal; letter-spacing: 0; }
 
 @keyframes liveBlink { 50% { opacity: 0.38; } }
 
