@@ -2162,6 +2162,7 @@ async function initEngineCad() {
       blueprintMaterial,
       blueprintEdges,
       blueprintWire,
+      animateFlowSurface,
       scene,
       camera,
       root,
@@ -2187,7 +2188,7 @@ function renderEngineCad({
   transparent = false,
 } = {}) {
   if (!state.engineCad.ready || !state.engineCad.api) return;
-  const { THREE, renderer, transparentRenderer, blueprintRenderer, blueprintMaterial, blueprintEdges, blueprintWire, scene, camera, materials, parts, target } = state.engineCad.api;
+  const { THREE, renderer, transparentRenderer, blueprintRenderer, blueprintMaterial, blueprintEdges, blueprintWire, animateFlowSurface, scene, camera, materials, parts, target } = state.engineCad.api;
   const useBlueprint = document.getElementById("view-blueprint")?.classList.contains("active");
   const useTransparent = !useBlueprint && (transparent || document.getElementById("view-transparent")?.classList.contains("active"));
   const canvas = useBlueprint ? document.getElementById("blueprintEngineCanvas") : useTransparent ? els.transparentEngine : els.engineCad;
