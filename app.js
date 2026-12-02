@@ -93,7 +93,13 @@ const els = {
   streamClock: document.getElementById("streamClock"),
   replayHold: document.getElementById("replayHold"),
   replayHoldValue: document.getElementById("replayHoldValue"),
+  overviewEngine: document.getElementById("overviewEngineCanvas"),
   overviewRisk: document.getElementById("overviewRisk"),
+  overviewHeroMode: document.getElementById("overviewHeroMode"),
+  overviewSense: document.getElementById("overviewSense"),
+  overviewInference: document.getElementById("overviewInference"),
+  overviewDecision: document.getElementById("overviewDecision"),
+  overviewDecisionDetail: document.getElementById("overviewDecisionDetail"),
   overviewMode: document.getElementById("overviewMode"),
   overviewAction: document.getElementById("overviewAction"),
   overviewModel: document.getElementById("overviewModel"),
@@ -1756,6 +1762,18 @@ async function initEngineCad() {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const overviewRenderer = els.overviewEngine ? new THREE.WebGLRenderer({
+      canvas: els.overviewEngine,
+      antialias: true,
+      alpha: false,
+      powerPreference: "high-performance",
+    }) : null;
+    if (overviewRenderer) {
+      overviewRenderer.outputColorSpace = THREE.SRGBColorSpace;
+      overviewRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+      overviewRenderer.toneMappingExposure = 1.18;
+      overviewRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    }
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x090a0a);
@@ -2214,6 +2232,7 @@ async function initEngineCad() {
     state.engineCad.api = {
       THREE,
       renderer,
+      overviewRenderer,
       transparentRenderer,
       blueprintRenderer,
       blueprintMaterial,
@@ -2245,29 +2264,33 @@ function renderEngineCad({
   transparent = false,
 } = {}) {
   if (!state.engineCad.ready || !state.engineCad.api) return;
-  const { THREE, renderer, transparentRenderer, blueprintRenderer, blueprintMaterial, blueprintEdges, blueprintWire, animateFlowSurface, scene, camera, materials, parts, target } = state.engineCad.api;
+  const { THREE, renderer, overviewRenderer, transparentRenderer, blueprintRenderer, blueprintMaterial, blueprintEdges, blueprintWire, animateFlowSurface, scene, camera, materials, parts, target } = state.engineCad.api;
   const useBlueprint = document.getElementById("view-blueprint")?.classList.contains("active");
   const useTransparent = !useBlueprint && (transparent || document.getElementById("view-transparent")?.classList.contains("active"));
-  const canvas = useBlueprint ? document.getElementById("blueprintEngineCanvas") : useTransparent ? els.transparentEngine : els.engineCad;
-  const activeRenderer = useBlueprint ? blueprintRenderer : useTransparent ? transparentRenderer : renderer;
+  const useOverview = !useBlueprint && !useTransparent && document.getElementById("view-overview")?.classList.contains("active");
+  const canvas = useBlueprint ? document.getElementById("blueprintEngineCanvas") : useTransparent ? els.transparentEngine : useOverview ? els.overviewEngine : els.engineCad;
+  const activeRenderer = useBlueprint ? blueprintRenderer : useTransparent ? transparentRenderer : useOverview ? overviewRenderer : renderer;
   if (!canvas || !activeRenderer) return;
   const rect = canvas.getBoundingClientRect();
   if (rect.width < 2 || rect.height < 2) return;
 
   activeRenderer.setSize(rect.width, rect.height, false);
-  scene.background.set(useBlueprint ? 0x031326 : 0x090a0a);
-  scene.fog.color.set(useBlueprint ? 0x031326 : 0x090a0a);
+  const backdrop = useBlueprint ? 0x031326 : useOverview ? 0x061219 : 0x090a0a;
+  scene.background.set(backdrop);
+  scene.fog.color.set(backdrop);
   camera.aspect = rect.width / rect.height;
   camera.updateProjectionMatrix();
 
   const yaw = state.engineView.yaw;
   const pitch = state.engineView.pitch;
   const narrowViewportBoost = camera.aspect < 1.25 ? 1.38 : 1;
-  const blueprintTargetX = useBlueprint ? 1.32 : 0;
-  const baseDistance = useBlueprint ? 7.1 : 4.9;
+  const targetX = useBlueprint ? 1.32 : useOverview ? 0.66 : 0;
+  const baseDistance = useBlueprint ? 7.1 : useOverview ? 5.8 : 4.9;
   const distance = (baseDistance * narrowViewportBoost) / state.engineView.zoom;
-  camera.position.set(Math.sin(yaw) * distance, Math.sin(pitch) * distance + 0.2, Math.cos(yaw) * distance);
-  camera.lookAt(blueprintTargetX, 0, 0);
+  const previewYaw = useOverview ? yaw + 0.12 : yaw;
+  const previewPitch = useOverview ? Math.min(0.28, pitch + 0.04) : pitch;
+  camera.position.set(Math.sin(previewYaw) * distance, Math.sin(previewPitch) * distance + 0.2, Math.cos(previewYaw) * distance);
+  camera.lookAt(targetX, 0, 0);
 
   const riskValue = clamp(risk, 0.02, 0.99);
   const color = new THREE.Color(riskColor(riskValue));
@@ -2323,7 +2346,7 @@ function renderEngineCad({
 
   parts.acousticRings.forEach((ring) => { ring.visible = false; });
   Object.entries(parts.modeHotspots).forEach(([key, markerSet]) => {
-    const active = useBlueprint && key === mode?.key;
+    const active = (useBlueprint || (useOverview && state.replayReady)) && key === mode?.key;
     markerSet.bands.forEach((band, index) => {
       band.visible = active;
       band.material.opacity = active ? 0.5 + riskValue * 0.28 + Math.sin(state.time * 5 + index * 1.3) * 0.12 : 0;
@@ -2756,6 +2779,22 @@ function updateUI(analysis) {
   els.marginMetric.textContent = `${Math.round(stabilityMargin)}%`;
   els.streamClock.textContent = `T+${state.time.toFixed(2)} s`;
   els.overviewRisk.textContent = `${riskDisplay}/100`;
+  els.overviewHeroMode.textContent = `${mode.key} · ${(displayFreq / 1000).toFixed(2)} kHz`;
+  els.overviewSense.textContent = `Pch ${pressure.toFixed(3)} MPa`;
+  els.overviewInference.textContent = `${mode.key} · ${riskDisplay}/100 score`;
+  if (state.scenario === "abort") {
+    els.overviewDecision.textContent = "Shutdown recommendation";
+    els.overviewDecisionDetail.textContent = "Demonstration threshold exceeded; no command leaves the browser.";
+  } else if (!els.armedToggle.checked) {
+    els.overviewDecision.textContent = "Monitor only";
+    els.overviewDecisionDetail.textContent = "Closed-loop correction is disabled for this replay.";
+  } else if (Math.abs(state.controlTrim) > 0.035) {
+    els.overviewDecision.textContent = `Simulate trim ${state.controlTrim.toFixed(3)}`;
+    els.overviewDecisionDetail.textContent = "Bounded dO/F adjustment is calculated in the browser.";
+  } else {
+    els.overviewDecision.textContent = "Hold simulated setpoint";
+    els.overviewDecisionDetail.textContent = "Mode energy remains inside the demonstration hold range.";
+  }
   els.overviewMode.textContent = `${mode.name}`;
   els.overviewAction.textContent = state.scenario === "abort" ? "ABORT" : Math.abs(state.controlTrim) > 0.035 ? "TRIM" : "HOLD";
   els.overviewModel.textContent = state.edgeModel ? "Browser Tiny MLP" : "Fallback";
@@ -3029,7 +3068,12 @@ function setView(viewName) {
     button.classList.toggle("active", button.dataset.viewTarget === viewName);
   });
 
-  if (viewName === "console") {
+  if (viewName === "overview") {
+    requestAnimationFrame(() => {
+      initEngineCad();
+      renderEngineCad();
+    });
+  } else if (viewName === "console") {
     requestAnimationFrame(() => {
       drawWaterfall(computeSpectrum(state.waveform));
       drawWaveform();

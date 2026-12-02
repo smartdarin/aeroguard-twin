@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AeroGuard Twin | SIL Prototype</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="styles.css?v=20261202-isro-final" />
+    <link rel="stylesheet" href="styles.css?v=20261202-impact-v1" />
   </head>
   <body>
     <div class="app-shell">
@@ -44,16 +44,38 @@
       </nav>
 
       <main class="view-page overview-page active" id="view-overview">
-        <section class="panel overview-hero">
-          <div>
-            <p class="eyebrow">Software-in-the-loop architecture</p>
-          <h2>A simulated acoustic safety loop.</h2>
-          <p class="hero-copy">Watch replay data flow through pressure features, model scoring, and a bounded control response.</p>
-          </div>
-            <div class="overview-status">
-              <span>Replay risk</span>
-            <strong id="overviewRisk">--</strong>
+        <section class="overview-hero" aria-labelledby="overviewTitle">
+          <div class="hero-copy-block">
+            <p class="eyebrow">Propulsion acoustic safety digital twin</p>
+            <h2 id="overviewTitle">Detect the resonance before it becomes destructive.</h2>
+            <p class="hero-copy">AeroGuard converts chamber-pressure replay into a mode-aware risk estimate and a bounded simulated response in the same control loop.</p>
+            <div class="hero-actions" aria-label="Prototype actions">
+              <button class="hero-primary" type="button" data-replay-source="Unstable.CSV" data-replay-autostart="true">Launch instability replay</button>
+              <button class="hero-secondary" type="button" data-view-target="blueprint">Inspect digital twin</button>
             </div>
+            <p class="hero-guardrail">Research SIL demonstrator. Browser inference and control outputs are simulated; no hardware is actuated.</p>
+          </div>
+          <div class="hero-engine-stage" aria-label="Live digital twin preview">
+            <canvas id="overviewEngineCanvas" class="overview-engine-canvas" aria-label="Live 3D propulsion engine digital twin preview"></canvas>
+            <div class="hero-engine-meta"><span><i aria-hidden="true"></i> DIGITAL TWIN</span><small>CFD-seeded replay · browser inference</small></div>
+            <div class="hero-engine-readout"><span>Dominant mode</span><strong id="overviewHeroMode">Awaiting replay</strong></div>
+            <div class="overview-status"><span>Model score</span><strong id="overviewRisk">--</strong></div>
+          </div>
+        </section>
+
+        <section class="decision-rail" aria-label="Live safety-loop decision path">
+          <article class="decision-step">
+            <span class="decision-index">01</span>
+            <div><span>Sense</span><strong id="overviewSense">Pressure replay ready</strong><p>Chamber pressure and acoustic bands</p></div>
+          </article>
+          <article class="decision-step">
+            <span class="decision-index">02</span>
+            <div><span>Infer</span><strong id="overviewInference">Model ready</strong><p>Risk score and dominant mode</p></div>
+          </article>
+          <article class="decision-step decision-response">
+            <span class="decision-index">03</span>
+            <div><span>Respond</span><strong id="overviewDecision">Awaiting replay</strong><p id="overviewDecisionDetail">Bounded response remains in simulation.</p></div>
+          </article>
         </section>
 
         <section class="panel evidence-panel" aria-labelledby="evidenceTitle">
@@ -85,21 +107,6 @@
             <strong>Next validation gates</strong>
             <span>Raw-sample replay · rate alignment · expert-labeled held-out CFD · hardware-in-the-loop · domain-transfer study</span>
           </div>
-        </section>
-
-        <section class="overview-workflow" aria-label="Demonstrated simulation workflow">
-          <article class="flow-step">
-            <span class="workflow-index">01</span>
-            <div><strong>Sense</strong><p>Replay pressure window</p></div>
-          </article>
-          <article class="flow-step">
-            <span class="workflow-index">02</span>
-            <div><strong>Classify</strong><p>Tiny MLP risk estimate + mode band</p></div>
-          </article>
-          <article class="flow-step">
-            <span class="workflow-index">03</span>
-            <div><strong>Respond</strong><p>Bounded simulated control command</p></div>
-          </article>
         </section>
 
         <section class="overview-callout panel">
@@ -559,6 +566,6 @@
       </main>
     </div>
 
-    <script src="app.js?v=20261202-plume-v7"></script>
+    <script src="app.js?v=20261202-impact-v1"></script>
   </body>
 </html>
