@@ -2540,7 +2540,7 @@ function updateUI(analysis) {
 
   const riskState =
     analysis.risk > 0.72 ? "Model score is in the high demonstration band." :
-    analysis.risk > 0.46 ? "Model score is in the watch demonstration band." :
+    analysis.risk > 0.45 ? "Model score is in the watch demonstration band." :
     "Model score is in the low demonstration band.";
 
   els.dominantText.textContent = `${riskState} Highest modeled mode band: ${mode.fullName}. Bars show spectral energy, not formal feature attribution.`;
