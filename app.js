@@ -1878,7 +1878,7 @@ async function initEngineCad() {
       const t = clamp((value - edge0) / (edge1 - edge0), 0, 1);
       return t * t * (3 - 2 * t);
     };
-    const createFlowSurface = ({ startX, length, profile, startColor, endColor, opacity, segments = 64, radialSegments = 40 }) => {
+    const createFlowSurface = ({ startX, length, profile, startColor, endColor, opacity, blending = THREE.AdditiveBlending, segments = 64, radialSegments = 40 }) => {
       const positions = [];
       const flowCoordinates = [];
       const colors = [];
@@ -1916,7 +1916,7 @@ async function initEngineCad() {
         vertexColors: true,
         transparent: true,
         opacity,
-        blending: THREE.AdditiveBlending,
+        blending,
         depthWrite: false,
         side: THREE.DoubleSide,
       });
@@ -2065,14 +2065,15 @@ async function initEngineCad() {
       startX: 2.7,
       length: 1.72,
       profile: (t) => {
-        const taper = 1 - smooth01(0.82, 1, t);
-        const shockCells = 0.94 + 0.1 * Math.cos(t * Math.PI * 2 * 3.2);
-        const expansion = 1.03 + 0.2 * Math.sin(Math.PI * Math.min(1, t / 0.9));
+        const taper = 1 - smooth01(0.68, 1, t);
+        const shockCells = 0.98 + 0.035 * Math.cos(t * Math.PI * 2 * 3.2);
+        const expansion = 1 + 0.12 * Math.sin(Math.PI * Math.min(1, t / 0.9));
         return Math.max(0.012, expansion * shockCells * taper);
       },
-      startColor: 0xe5f8ff,
-      endColor: 0x3899df,
+      startColor: 0x8fcfff,
+      endColor: 0x176da7,
       opacity: 0.24,
+      blending: THREE.NormalBlending,
       segments: 72,
       radialSegments: 48,
     });
@@ -2207,7 +2208,7 @@ function renderEngineCad({
   const pitch = state.engineView.pitch;
   const narrowViewportBoost = camera.aspect < 1.25 ? 1.38 : 1;
   const blueprintTargetX = useBlueprint ? 1.32 : 0;
-  const baseDistance = useBlueprint ? 6.35 : 4.9;
+  const baseDistance = useBlueprint ? 7.1 : 4.9;
   const distance = (baseDistance * narrowViewportBoost) / state.engineView.zoom;
   camera.position.set(Math.sin(yaw) * distance, Math.sin(pitch) * distance + 0.2, Math.cos(yaw) * distance);
   camera.lookAt(blueprintTargetX, 0, 0);
