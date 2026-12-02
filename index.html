@@ -5,30 +5,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AeroGuard Twin | SIL Prototype</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="styles.css?v=20261129-cinematic-ui" />
+    <link rel="stylesheet" href="styles.css?v=20261202-isro-briefing" />
   </head>
   <body>
     <div class="app-shell">
       <header class="topbar">
         <div>
-          <p class="eyebrow">Software-in-the-loop propulsion safety prototype</p>
+          <p class="eyebrow">Research SIL prototype · simulated telemetry · no hardware actuation</p>
           <h1>AeroGuard Twin</h1>
         </div>
         <div class="system-strip" aria-label="System health summary">
           <div class="strip-item">
-            <span>Edge state</span>
+            <span>SIL state</span>
             <strong id="edgeState">IDLE</strong>
           </div>
           <div class="strip-item">
-            <span>Loop latency</span>
+            <span>Browser model time</span>
             <strong id="latency">--</strong>
           </div>
           <div class="strip-item">
-            <span>Telemetry</span>
+            <span>Replay sample rate</span>
             <strong id="telemetryRate">--</strong>
           </div>
           <div class="strip-item risk-strip">
-            <span>Risk</span>
+            <span>Model risk score</span>
             <strong id="topRisk">--</strong>
           </div>
         </div>
@@ -47,32 +47,32 @@
         <section class="panel overview-hero">
           <div>
             <p class="eyebrow">Software-in-the-loop architecture</p>
-          <h2>See engine stability at a glance.</h2>
-          <p class="hero-copy">Follow the chamber, understand the risk, and see the recommended response.</p>
+          <h2>A live, simulated acoustic safety loop.</h2>
+          <p class="hero-copy">Watch replay data flow through pressure features, model scoring, and a bounded control response.</p>
           </div>
             <div class="overview-status">
-              <span>Live risk</span>
+              <span>Replay risk</span>
             <strong id="overviewRisk">--</strong>
             </div>
         </section>
 
-        <section class="overview-workflow" aria-label="Live safety workflow">
+        <section class="overview-workflow" aria-label="Demonstrated simulation workflow">
           <article class="flow-step">
             <span class="workflow-index">01</span>
-            <div><strong>Sense</strong><p>Chamber pressure telemetry</p></div>
+            <div><strong>Sense</strong><p>Replay pressure window</p></div>
           </article>
           <article class="flow-step">
             <span class="workflow-index">02</span>
-            <div><strong>Classify</strong><p>Acoustic mode and instability risk</p></div>
+            <div><strong>Classify</strong><p>Tiny MLP risk estimate + mode band</p></div>
           </article>
           <article class="flow-step">
             <span class="workflow-index">03</span>
-            <div><strong>Respond</strong><p>Bounded control recommendation</p></div>
+            <div><strong>Respond</strong><p>Bounded simulated control command</p></div>
           </article>
         </section>
 
         <section class="overview-callout panel">
-          <div class="overview-callout-copy"><span class="eyebrow">Engine visualization</span><strong>Inspect the same live twin in three views.</strong></div>
+          <div class="overview-callout-copy"><span class="eyebrow">Engine visualization</span><strong>Inspect the same engine model in three views.</strong></div>
           <div class="overview-actions">
             <button type="button" data-view-target="system">3D system</button>
             <button type="button" data-view-target="transparent">Cutaway</button>
@@ -95,17 +95,48 @@
             <strong id="overviewModel">Model ready</strong>
           </article>
         </section>
+
+        <section class="panel evidence-panel" aria-labelledby="evidenceTitle">
+          <div class="evidence-heading">
+            <div>
+              <p class="eyebrow">Evidence and current limits</p>
+              <h2 id="evidenceTitle">A clear research baseline</h2>
+            </div>
+            <span class="prototype-stamp">SIL ONLY</span>
+          </div>
+          <div class="evidence-metrics">
+            <div><strong id="overviewTraces">4</strong><span>CFD pressure traces</span></div>
+            <div><strong id="overviewWindows">47</strong><span>Overlapping windows</span></div>
+            <div><strong id="overviewFeatures">9</strong><span>Model input features</span></div>
+            <div><strong id="overviewMae">0.030</strong><span>Training-fit MAE</span></div>
+          </div>
+          <p class="evidence-labels">Weak-label coverage: <strong id="overviewClasses">STABLE 6 · L2 36 · T1 5 · T2 0</strong></p>
+          <div class="evidence-notes">
+            <article>
+              <strong>What is demonstrated</strong>
+              <p>Pressure features feed a small neural network; the browser visualizes its risk estimate, mode band, and a bounded simulated control response.</p>
+            </article>
+            <article class="evidence-boundary">
+              <strong>What is not yet demonstrated</strong>
+              <p>Risk targets are weak labels derived from those same pressure features. The MAE is training fit, not held-out accuracy. Live replay synthesizes acoustic windows from CSV rows; it is not raw CFD streaming, hardware telemetry, or valve actuation. Source traces are about 100–500 kSa/s; the replay profile is nominally 48 kSa/s.</p>
+            </article>
+          </div>
+          <div class="validation-path">
+            <strong>Next validation gates</strong>
+            <span>Raw-sample replay · rate alignment · expert-labeled held-out CFD · hardware-in-the-loop · domain-transfer study</span>
+          </div>
+        </section>
       </main>
 
       <main class="view-page system-page" id="view-system">
         <section class="panel system-intro">
           <div>
             <p class="eyebrow">Behavioral digital twin</p>
-            <h2>Simplified engine safety loop</h2>
+            <h2>Simplified rocket-combustor safety loop</h2>
           </div>
           <p>
-            The twin uses a CE-20 reference-class cryogenic engine layout while the safety loop represents
-            pressure/acoustic behavior, sensor telemetry, edge inference, and bounded valve correction.
+            The engine is an illustrative CE-20-inspired rocket layout, not verified engineering CAD. This is
+            not an aircraft hydrogen gas-turbine model; the SIL loop has no combustion solver or hardware links.
           </p>
         </section>
 
@@ -148,18 +179,18 @@
             </div>
             <div class="sensor-node">
               <span></span>
-              <strong>Piezo pressure sensor</strong>
+              <strong>Piezo pressure pickup (concept)</strong>
             </div>
           </div>
 
           <div class="edge-stack">
             <div class="edge-box">
-              <span>Edge SoC</span>
-              <strong>CFD-trained AI</strong>
-              <p>Pressure windows -> risk + mode</p>
+              <span>Inference target</span>
+              <strong>Tiny MLP in browser</strong>
+              <p>No edge SoC is connected in this demo.</p>
             </div>
             <div class="edge-box decision">
-              <span>Decision</span>
+              <span>Simulated decision</span>
               <strong id="systemAction">IDLE</strong>
               <p id="systemMode">Mode waiting for CSV</p>
             </div>
@@ -172,7 +203,7 @@
 
         <section class="system-metrics">
           <article class="panel quick-card">
-            <span>Instability risk</span>
+            <span>Model risk score</span>
             <strong id="systemRisk">--</strong>
           </article>
           <article class="panel quick-card">
@@ -219,12 +250,12 @@
               <p>Shell opacity is reduced so the active pressure mode can be seen inside the chamber.</p>
             </article>
             <article class="panel transparent-card">
-              <span>Live risk</span>
+              <span>Replay risk</span>
               <strong id="transparentRisk">--</strong>
               <p id="transparentMode">Waiting for telemetry replay.</p>
             </article>
             <article class="panel transparent-card">
-              <span>Control response</span>
+              <span>Simulated control response</span>
               <strong id="transparentTrim">dO/F --</strong>
               <p id="transparentAction">Load a replay to watch the safety loop.</p>
             </article>
@@ -240,7 +271,7 @@
         <section class="transparent-grid">
           <div class="panel transparent-viewport blueprint-viewport" aria-label="Blue CAD view of the cryogenic engine">
             <canvas id="blueprintEngineCanvas" class="engine-canvas transparent-engine-canvas" aria-label="Blue technical CAD engine view" tabindex="0"></canvas>
-            <div class="blueprint-live-indicator"><i aria-hidden="true"></i> COMBUSTION FLOW <span>LIVE</span></div>
+            <div class="blueprint-live-indicator"><i aria-hidden="true"></i> SIMULATED FLOW <span>ACTIVE</span></div>
             <div class="blueprint-mode-label"><span>ACTIVE MODE</span><strong id="blueprintModeOverlay">--</strong></div>
             <div class="viewport-toolbar">
               <span class="viewport-pill" id="blueprintViewReadout">Yaw 20 | Pitch 8 | Zoom 100%</span>
@@ -249,7 +280,7 @@
           </div>
           <aside class="transparent-stack">
             <article class="panel transparent-card"><span>View style</span><strong>Blue CAD edge render</strong><p>Metallic blue surfaces with a cyan technical outline.</p></article>
-            <article class="panel transparent-card"><span>Live risk</span><strong id="blueprintRisk">--</strong><p id="blueprintMode">Waiting for telemetry replay.</p></article>
+            <article class="panel transparent-card"><span>Replay risk</span><strong id="blueprintRisk">--</strong><p id="blueprintMode">Waiting for telemetry replay.</p></article>
             <article class="panel transparent-card"><span>Engine model</span><strong>Shared 3D twin</strong><p>Rotation and scale follow the System View.</p></article>
           </aside>
         </section>
@@ -258,7 +289,7 @@
       <main class="view-page training-page" id="view-training">
         <section class="panel training-summary">
           <div>
-            <p class="eyebrow">CFD data to model artifact</p>
+              <p class="eyebrow">CFD data to model artifact</p>
             <h2>Training status</h2>
           </div>
           <div class="training-stats">
@@ -271,8 +302,8 @@
               <strong id="trainingWindows">47</strong>
             </div>
             <div>
-              <span>Risk MAE</span>
-              <strong id="trainingMae">0.016</strong>
+              <span>Training-fit MAE</span>
+              <strong id="trainingMae">0.030</strong>
             </div>
             <div>
               <span>Model head</span>
@@ -285,7 +316,7 @@
           <article class="panel training-card">
             <p class="eyebrow">Input</p>
             <h2>Pressure monitor files</h2>
-            <p>The trainer reads Fluent `.out` monitor traces and treats each pressure segment as a candidate acoustic window.</p>
+            <p>The trainer windows four Fluent pressure traces. Risk targets are heuristic weak labels computed from pressure amplitude, growth, slope, and modal energy.</p>
           </article>
           <article class="panel training-card">
             <p class="eyebrow">Model</p>
@@ -294,8 +325,8 @@
           </article>
           <article class="panel training-card">
             <p class="eyebrow">Replay</p>
-            <h2>CFD model replay</h2>
-            <p>Load `telemetry_cfd_model_replay.csv` to drive the console with outputs from the trained CFD model.</p>
+            <h2>CSV-seeded SIL replay</h2>
+            <p>Replay rows seed a synthesized acoustic window. The browser runs the model on that generated signal; raw CFD samples are not streamed at runtime.</p>
           </article>
         </section>
       </main>
@@ -304,17 +335,17 @@
         <section class="panel chamber-panel">
           <div class="panel-header">
             <div>
-              <p class="eyebrow">Combustion chamber acoustic telemetry</p>
-              <h2>3D acoustic spectrogram</h2>
+              <p class="eyebrow">Simulated combustion-chamber signal</p>
+              <h2>Acoustic spectral waterfall</h2>
             </div>
             <div class="mode-pill" id="modePill">Nominal broadband field</div>
           </div>
           <div class="canvas-frame waterfall-frame">
             <canvas id="waterfallCanvas" width="960" height="420"></canvas>
             <div class="risk-zones" aria-hidden="true">
-              <span class="zone safe">Safe</span>
+              <span class="zone safe">Low score</span>
               <span class="zone watch">Watch</span>
-              <span class="zone danger">Critical</span>
+              <span class="zone danger">High score</span>
             </div>
           </div>
           <div class="frequency-scale" aria-hidden="true">
@@ -329,21 +360,21 @@
         <aside class="panel intelligence-panel">
           <div class="panel-header compact">
             <div>
-              <p class="eyebrow">Edge-AI inference</p>
-              <h2>Instability intelligence</h2>
+              <p class="eyebrow">Browser model estimate</p>
+              <h2>Current assessment</h2>
             </div>
           </div>
 
           <div class="model-card">
-            <span>Edge model</span>
+              <span>Browser model artifact</span>
             <strong id="edgeModelName">Loading CFD model</strong>
             <p id="edgeModelMeta">Waiting for trained model artifact.</p>
           </div>
 
-          <div class="risk-gauge" id="riskGauge" role="img" aria-label="Instability risk gauge">
+          <div class="risk-gauge" id="riskGauge" role="img" aria-label="Uncalibrated model score on a zero to one hundred display scale">
             <div class="risk-inner">
               <span id="riskValue">--</span>
-              <small>% risk</small>
+              <small>risk score / 100</small>
             </div>
           </div>
 
@@ -353,7 +384,8 @@
             <p id="dominantText">Upload a telemetry file, then press Start to begin replay.</p>
           </div>
 
-          <div class="xai-list" aria-label="Explainable AI frequency contribution bars">
+          <div class="xai-list" aria-label="Spectral energy by acoustic mode">
+            <p class="label">Mode-band energy</p>
             <div class="xai-row">
               <span>L2 1.1 kHz</span>
               <div class="bar-track"><i id="barL2"></i></div>
@@ -379,7 +411,7 @@
           <div class="panel-header compact">
             <div>
               <p class="eyebrow">Software-in-the-loop controls</p>
-              <h2>Scenario and edge authority</h2>
+              <h2>Scenario and simulated controls</h2>
             </div>
             <button class="icon-button" id="runToggle" type="button" title="Start or pause replay" aria-label="Start or pause replay" disabled>
               <span id="runIcon">Start</span>
@@ -404,7 +436,7 @@
 
           <div class="console-hint">
             <strong>Replay shortcut:</strong>
-            <span>Load built-in stable or unstable telemetry, then watch AI risk, waterfall intensity, chamber color, and <code>dO/F</code> correction.</span>
+            <span>Load a built-in replay, then watch the model score, spectral waterfall, chamber color, and simulated <code>dO/F</code> correction.</span>
           </div>
 
           <div class="sample-actions" aria-label="Built-in replay shortcuts">
@@ -419,13 +451,13 @@
           </label>
 
           <label class="range-row">
-            <span>AI sensitivity</span>
+            <span>Model sensitivity</span>
             <strong id="sensitivityValue">72%</strong>
             <input id="sensitivity" type="range" min="45" max="95" value="72" />
           </label>
 
           <label class="range-row">
-            <span>Actuator authority</span>
+            <span>Simulated correction authority</span>
             <strong id="authorityValue">38%</strong>
             <input id="authority" type="range" min="0" max="65" value="38" />
           </label>
@@ -433,7 +465,7 @@
           <div class="toggle-row">
             <label>
               <input id="armedToggle" type="checkbox" checked />
-              <span>Closed-loop correction armed</span>
+              <span>Enable simulated closed-loop correction</span>
             </label>
           </div>
         </section>
@@ -442,7 +474,7 @@
           <article class="panel plot-panel">
             <div class="panel-header compact">
               <div>
-                <p class="eyebrow">Piezoelectric chamber sensor</p>
+                <p class="eyebrow">Synthetic pressure window</p>
                 <h2>Pressure waveform</h2>
               </div>
               <span id="pressureReadout" class="readout">--</span>
@@ -453,7 +485,7 @@
           <article class="panel plot-panel">
             <div class="panel-header compact">
               <div>
-                <p class="eyebrow">AI risk and control output</p>
+                <p class="eyebrow">Model score and simulated control</p>
                 <h2>Micro-correction trend</h2>
               </div>
               <span id="trimReadout" class="readout">--</span>
@@ -480,7 +512,7 @@
             <strong id="frequencyMetric">--</strong>
           </div>
           <div class="metric">
-            <span>Growth rate</span>
+            <span>Acoustic growth proxy</span>
             <strong id="growthMetric">--</strong>
           </div>
           <div class="metric">
@@ -492,7 +524,7 @@
             <strong id="trimMetric">--</strong>
           </div>
           <div class="metric">
-            <span>Stability margin</span>
+            <span>Model margin index</span>
             <strong id="marginMetric">--</strong>
           </div>
         </section>
@@ -514,7 +546,7 @@
                   <th>O/F</th>
                   <th>Inj dP</th>
                   <th>Freq kHz</th>
-                  <th>Risk</th>
+                  <th>Model score</th>
                   <th>Mode</th>
                   <th>Action</th>
                 </tr>
@@ -526,6 +558,6 @@
       </main>
     </div>
 
-    <script src="app.js?v=20261129-cinematic-ui"></script>
+    <script src="app.js?v=20261202-isro-briefing"></script>
   </body>
 </html>

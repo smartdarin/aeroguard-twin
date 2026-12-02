@@ -1,19 +1,19 @@
 # AeroGuard Twin
 
-Software-in-the-loop prototype for an aero-acoustic digital twin that detects early combustion-instability signatures and demonstrates bounded closed-loop correction.
+Software-in-the-loop research demonstrator for an aero-acoustic digital-twin workflow. It shows pressure-feature extraction, a small neural-network estimate, and a bounded simulated control response. It does not establish validated early-instability detection or engine-control capability.
 
 ## Concept
 
-AeroGuard Twin is an edge-AI safety layer for high-performance hydrogen propulsion systems. It processes pressure/acoustic telemetry, identifies resonance-mode growth, and gives operators a real-time view of instability risk before destructive combustion oscillations fully develop. The System View uses a Three.js/WebGL CE-20 reference-class cryogenic engine layout for visual realism, while the AI/control loop remains a software-in-the-loop prototype.
+AeroGuard Twin explores an edge-AI safety-layer concept for high-performance propulsion. The browser prototype demonstrates pressure/acoustic feature processing, a model risk estimate, and operator visualization. The Three.js/WebGL engine is an illustrative CE-20-inspired layout, not verified engineering CAD. The model and control loop remain software-in-the-loop only.
 
 The prototype includes:
 
-- CFD-derived pressure-monitor data replay.
+- CFD pressure-monitor traces used for training, plus separate CSV-seeded synthetic replay.
 - Edge-style acoustic feature extraction using Goertzel/FFT-like spectral energy estimates.
-- A trained tiny MLP model for instability-risk prediction.
-- Dominant acoustic mode identification across L2, T1, and T2 bands.
-- Explainable indicators showing which frequency band is driving the decision.
-- A bounded `dO/F` micro-correction output for closed-loop suppression.
+- A tiny MLP trained to reproduce heuristic, weakly labeled risk targets.
+- Highest-scoring acoustic mode band across L2, T1, and T2.
+- Mode-band energy indicators that show the spectral content behind the displayed mode (not formal post-hoc XAI attribution).
+- A bounded, simulated `dO/F` correction output; no command is sent to hardware.
 - A multi-page dashboard with overview, interactive CAD-style system view, CFD/AI model status, and operator console.
 
 ## How To Run Locally
@@ -39,8 +39,8 @@ Built-in replay:
 1. Open `Operator Console`.
 2. Click `Load unstable replay` or `Load stable replay`.
 3. The bundled CSV telemetry loads automatically and replay starts.
-4. Watch the AI risk, dominant mode, waterfall intensity, pressure waveform, and bounded `dO/F` correction update live.
-5. Open `System View` to rotate, zoom, and inspect the CAD-style digital twin cutaway of the chamber, injector, nozzle, sensor, and edge-AI decision.
+4. Watch the model score, dominant mode, waterfall intensity, synthetic pressure waveform, and bounded simulated `dO/F` correction update.
+5. Open `System View` to rotate, zoom, and inspect the illustrative rocket-engine model and browser-side SIL decision.
 
 Manual CSV replay:
 
@@ -62,9 +62,9 @@ The replay does not run before telemetry is loaded and `Start` is pressed.
 ## Dashboard Pages
 
 - `Overview`: explains the end-to-end SIL architecture.
-- `System View`: shows an interactive Three.js/WebGL CAD-style CE-20 reference-class cryogenic engine with metallic shading, turbopump housings, feed lines, flange bolts, cooling-channel ribs, copper liner, and graphite bell nozzle; risk colors appear as acoustic overlays, not hardware paint.
-- `CFD + AI Model`: summarizes the CFD traces, training windows, model type, and error metric.
-- `Operator Console`: shows spectral waterfall, pressure waveform, AI risk, dominant mode, dO/F correction, and telemetry packet log.
+- `System View`: shows an interactive Three.js/WebGL illustrative CE-20-inspired cryogenic rocket layout with metallic shading, turbopump housings, feed lines, flange bolts, cooling-channel ribs, copper liner, and graphite bell nozzle; it is not verified engineering CAD and risk colors are simulated acoustic overlays.
+- `CFD + AI Model`: summarizes the CFD traces, weak-label training windows, model type, and in-sample fit metric.
+- `Operator Console`: shows the simulated spectral waterfall, pressure waveform, model risk score, dominant mode band, simulated dO/F correction, and replay packet log.
 
 ## AI Model
 
@@ -84,7 +84,7 @@ Training data:
 
 - 4 CFD pressure-monitor `.out` traces.
 - 47 pressure-window training samples.
-- Weak labels derived from pressure amplitude, growth, slope, and spectral concentration.
+- Weak labels calculated from pressure amplitude, growth, slope, and spectral concentration. These are proxy targets, not expert-confirmed instability events.
 
 Input features:
 
@@ -100,19 +100,21 @@ Input features:
 
 Outputs:
 
-- Instability risk score from 0 to 1
-- Dominant acoustic mode attribution
-- Controller input for bounded `dO/F` correction
+- Model risk estimate from 0 to 1 (not calibrated probability)
+- Highest-scoring acoustic mode band
+- Input to a bounded simulated `dO/F` correction
 
-Current training result:
+Current training-set fit (not independent validation):
 
 ```text
-Risk MAE: 0.0296
+Risk MAE: 0.0296 against the same weak targets used for fitting
 Training windows: 47
 Hidden neurons: 8
 ```
 
-The replay CSV files contain physical telemetry only. They do not include a risk column. The displayed risk is computed by the trained model.
+The 47 windows overlap and come from only four source traces. Weak labels are imbalanced (6 stable, 36 L2, 5 T1, 0 T2); no held-out test set or independently confirmed event labels are included. The reported MAE is fit consistency on training data, not detection accuracy on unseen conditions. The current engine concept is a liquid-propellant rocket-combustor demonstrator; it is not an aircraft hydrogen-air turbine-combustor model. Any transfer to aviation requires new physics, data, and validation.
+
+At runtime, replay CSV fields seed a browser-generated acoustic signal, and the model runs on features extracted from that generated signal. The CSV does not supply a risk label, but this replay path is also not raw sample-by-sample CFD inference. The browser's nominal replay rate is 48 kSa/s, while the source traces are sampled at approximately 100-500 kSa/s; sample-rate and feature-domain alignment remain validation tasks. The displayed inference time is measured in the browser and is not edge-hardware latency.
 
 ## Retraining
 
@@ -137,7 +139,7 @@ Expected replay columns:
 pressure_mpa,mixture_of,injector_dp_mpa,frequency_hz,sample_rate_ksa,growth_rate
 ```
 
-The dashboard uses these physical telemetry columns to synthesize the pressure/acoustic stream and then runs the edge model on extracted features.
+The dashboard uses these telemetry columns to seed a synthesized pressure/acoustic stream and then runs the model on features extracted from that stream. It does not replay raw CFD pressure samples at runtime.
 
 ## Repository Files
 
@@ -155,4 +157,4 @@ telemetry_cfd_model_replay.csv  CFD-derived replay
 
 ## Prototype Status
 
-This is a software-in-the-loop research prototype. It is suitable for demonstrating the digital architecture, AI inference workflow, and operator visualization. It is not a certified production engine controller and would require substantially more CFD cases, hot-fire validation, robustness testing, and safety certification before any operational use.
+This is a software-in-the-loop research prototype. It is suitable for demonstrating a candidate digital architecture and operator workflow, not for making an operational safety claim. The current visualization is not coupled to a CFD solver; the live signal is synthesized; labels are weak; and the engine graphic is illustrative. Before claiming detection performance, the work needs sample-rate/unit verification, raw-window replay, more diverse CFD cases, independently labeled held-out data, calibrated uncertainty, robustness/fault testing, hardware-in-the-loop, and propulsion safety review. No physical engine, sensor, edge SoC, valve, or shutdown system is connected.

@@ -37,19 +37,19 @@ const scenarios = {
     drive: 0,
   },
   onset: {
-    label: "Pre-resonance acoustic growth",
+    label: "Simulated resonance onset",
     modeIndex: 0,
     target: (age) => Math.min(0.92, 0.12 + age * 0.05),
     drive: 0.08,
   },
   suppress: {
-    label: "Closed-loop suppression",
+    label: "Simulated closed-loop suppression",
     modeIndex: 1,
     target: (age) => 0.12 + 0.62 / (1 + Math.exp(-(age - 6) * 0.95)),
     drive: 0.03,
   },
   abort: {
-    label: "Abort drill: destructive growth",
+    label: "Abort drill: high simulated oscillation",
     modeIndex: 2,
     target: (age) => Math.min(1.1, 0.16 + age * 0.07),
     drive: 0.1,
@@ -152,6 +152,7 @@ const state = {
   previousModeEnergy: 0.18,
   previousModelRms: 0,
   edgeModel: null,
+  inferenceMs: null,
   externalFrame: null,
   replayRows: [],
   replayIndex: 0,
@@ -333,7 +334,7 @@ function advanceLiveProcess() {
     1.22,
     1.78,
   );
-  state.telemetry.sampleRate = randomWalk(state.telemetry.sampleRate, 48, 0.055, 0.08, 47.72, 48.28);
+  state.telemetry.sampleRate = 48;
 }
 
 function generateSamples() {
@@ -963,7 +964,7 @@ function drawEngineTwinLegacy({
   context.fillText(`${mode?.key ?? "--"} acoustic lobe`, hotspotX + width * 0.014, innerY - height * 0.03);
   context.fillStyle = "rgba(240, 245, 239, 0.86)";
   context.font = `800 ${Math.round(12 * fontScale)}px system-ui`;
-  context.fillText(`${(freq / 1000).toFixed(3)} kHz | ${Math.round(riskValue * 100)}% risk | ${action}`, width * 0.045, height * 0.09);
+  context.fillText(`${(freq / 1000).toFixed(3)} kHz | score ${Math.round(riskValue * 100)}/100 | ${action}`, width * 0.045, height * 0.09);
   context.fillText(`dO/F ${trim.toFixed(3)}`, width * 0.045, height * 0.14);
   context.restore();
 }
@@ -1540,7 +1541,7 @@ function drawEngineTwin({
   context.fillStyle = "rgba(240, 245, 239, 0.9)";
   context.font = `850 ${Math.round(13 * fontScale)}px system-ui`;
   context.textAlign = "left";
-  context.fillText(`${(freq / 1000).toFixed(3)} kHz | ${Math.round(riskValue * 100)}% risk | ${action}`, width * 0.04, height * 0.09);
+  context.fillText(`${(freq / 1000).toFixed(3)} kHz | score ${Math.round(riskValue * 100)}/100 | ${action}`, width * 0.04, height * 0.09);
   context.fillText(`dO/F ${trim.toFixed(3)}`, width * 0.04, height * 0.14);
   context.fillStyle = "rgba(174, 183, 176, 0.86)";
   context.fillText("CE-20 REFERENCE-CLASS CRYOGENIC ENGINE", width * 0.04, height * 0.21);
@@ -1729,7 +1730,7 @@ function drawTransparentEngineTwin({
   context.fillStyle = "rgba(240, 245, 239, 0.9)";
   context.font = `850 ${Math.round(13 * fontScale)}px system-ui`;
   context.textAlign = "left";
-  context.fillText(`${(freq / 1000).toFixed(3)} kHz | ${(riskValue * 100).toFixed(1)}% risk | ${action}`, width * 0.04, height * 0.09);
+  context.fillText(`${(freq / 1000).toFixed(3)} kHz | score ${(riskValue * 100).toFixed(1)}/100 | ${action}`, width * 0.04, height * 0.09);
   context.fillText(`dO/F ${trim.toFixed(3)}`, width * 0.04, height * 0.14);
   context.fillStyle = "rgba(174, 183, 176, 0.86)";
   context.fillText("SHELL TRANSPARENCY ENABLED", width * 0.04, height * 0.2);
@@ -2319,7 +2320,7 @@ function drawWaterfall(spectrum) {
   context.fillText("Spectrogram", width * 0.43, height * 0.08);
   context.font = `750 ${Math.max(10, Math.floor(width / 108))}px system-ui`;
   context.fillStyle = "rgba(190, 212, 205, 0.82)";
-  context.fillText(`${activeMode.key} ridge ${(activeMode.freq / 1000).toFixed(2)} kHz | ${(state.risk * 100).toFixed(1)}% risk`, width * 0.43, height * 0.12);
+  context.fillText(`${activeMode.key} ridge ${(activeMode.freq / 1000).toFixed(2)} kHz | score ${(state.risk * 100).toFixed(1)}/100`, width * 0.43, height * 0.12);
   context.restore();
 
   const freqLabels = [
@@ -2459,7 +2460,7 @@ function drawTrend() {
 
   context.fillStyle = "rgba(240,245,239,0.72)";
   context.font = `${Math.max(11, Math.floor(width / 62))}px system-ui`;
-  context.fillText("red: AI risk", 14, 22);
+  context.fillText("red: model score", 14, 22);
   context.fillText("cyan: dO/F correction magnitude", 14, 42);
 }
 
@@ -2509,7 +2510,6 @@ function updateUI(analysis) {
     ? state.externalFrame.frequencyHz
     : mode.freq + state.frequencyWalk + seededNoise() * 18;
   const pressureDelta = (state.waveform[state.waveform.length - 1] + state.telemetry.sensorBias) * 0.22;
-  const latency = 1.7 + analysis.risk * 1.4 + Math.abs(state.controlTrim) * 1.2 + Math.abs(seededNoise()) * 0.35;
   const measuredRate = state.telemetry.sampleRate;
   state.telemetry.margin = randomWalk(
     state.telemetry.margin,
@@ -2524,37 +2524,39 @@ function updateUI(analysis) {
   els.riskGauge.style.setProperty("--risk", `${riskPercent}%`);
   els.riskGauge.style.setProperty("--risk-color", color);
   els.riskValue.textContent = riskDisplay;
-  els.topRisk.textContent = `${riskDisplay}%`;
+  els.topRisk.textContent = `${riskDisplay}/100`;
   els.topRisk.style.color = color;
   els.modePill.textContent = state.externalFrame
-    ? `CFD replay: ${mode.key} acoustic ridge`
+    ? `CSV-seeded replay: ${mode.key} mode band`
     : scenarios[state.scenario].label;
   els.dominantMode.textContent = `${mode.name} (${(mode.freq / 1000).toFixed(2)} kHz)`;
-  els.latency.textContent = `${latency.toFixed(1)} ms`;
+  els.latency.textContent = state.edgeModel && Number.isFinite(state.inferenceMs)
+    ? `${state.inferenceMs.toFixed(2)} ms`
+    : "--";
   const correcting = els.armedToggle.checked && Math.abs(state.controlTrim) > 0.035;
   els.edgeState.textContent = !els.armedToggle.checked ? "MONITOR" : correcting ? "CORRECT" : "ARMED";
   els.edgeState.style.color = !els.armedToggle.checked ? "#f1b84d" : correcting ? "#57d9d0" : "#63d98f";
   els.telemetryRate.textContent = `${measuredRate.toFixed(2)} kSa/s`;
 
   const riskState =
-    analysis.risk > 0.72 ? "Critical growth signature detected." :
-    analysis.risk > 0.46 ? "Pre-resonance signature is forming." :
-    "No destructive growth signature detected.";
+    analysis.risk > 0.72 ? "Model score is in the high demonstration band." :
+    analysis.risk > 0.46 ? "Model score is in the watch demonstration band." :
+    "Model score is in the low demonstration band.";
 
-  els.dominantText.textContent = `${riskState} XAI attribution is concentrated around ${mode.fullName}.`;
+  els.dominantText.textContent = `${riskState} Highest modeled mode band: ${mode.fullName}. Bars show spectral energy, not formal feature attribution.`;
 
   if (state.scenario === "abort") {
-    els.controlAction.textContent = "Recommend engine shutdown path";
-    els.controlReason.textContent = "Growth exceeds bounded correction authority in this drill.";
+    els.controlAction.textContent = "Simulated shutdown recommendation";
+    els.controlReason.textContent = "This drill exceeds simulated correction authority; no hardware command is sent.";
   } else if (!els.armedToggle.checked) {
     els.controlAction.textContent = "Human-in-the-loop monitor only";
     els.controlReason.textContent = "Closed-loop correction is disabled; dashboard keeps reporting risk.";
   } else if (analysis.risk > 0.45) {
-    els.controlAction.textContent = `Apply dO/F ${state.controlTrim.toFixed(3)} micro-trim`;
-    els.controlReason.textContent = "The edge model is injecting a bounded setpoint change to break phase coherence.";
+    els.controlAction.textContent = `Simulate dO/F ${state.controlTrim.toFixed(3)} micro-trim`;
+    els.controlReason.textContent = "The software controller computes a bounded setpoint change; it is not sent to an actuator.";
   } else {
-    els.controlAction.textContent = "Hold injector setpoints";
-    els.controlReason.textContent = "Spectral energy remains inside nominal acoustic margin.";
+    els.controlAction.textContent = "Simulate holding injector setpoints";
+    els.controlReason.textContent = "The displayed mode-band energy is inside this demo's nominal range.";
   }
 
   const scores = analysis.modeScores;
@@ -2574,16 +2576,16 @@ function updateUI(analysis) {
   els.packetMetric.textContent = packetLabel;
   els.marginMetric.textContent = `${Math.round(stabilityMargin)}%`;
   els.streamClock.textContent = `T+${state.time.toFixed(2)} s`;
-  els.overviewRisk.textContent = `${riskDisplay}%`;
+  els.overviewRisk.textContent = `${riskDisplay}/100`;
   els.overviewMode.textContent = `${mode.name}`;
   els.overviewAction.textContent = state.scenario === "abort" ? "ABORT" : Math.abs(state.controlTrim) > 0.035 ? "TRIM" : "HOLD";
-  els.overviewModel.textContent = state.edgeModel ? "CFD-trained" : "Fallback";
+  els.overviewModel.textContent = state.edgeModel ? "Browser Tiny MLP" : "Fallback";
   els.systemPressure.textContent = `Pch ${pressure.toFixed(3)} MPa`;
-  els.systemRisk.textContent = `${riskDisplay}%`;
+  els.systemRisk.textContent = `${riskDisplay}/100`;
   els.systemTrim.textContent = `dO/F ${state.controlTrim.toFixed(3)}`;
   els.systemAction.textContent = state.scenario === "abort" ? "ABORT" : Math.abs(state.controlTrim) > 0.035 ? "TRIM" : "HOLD";
   els.systemMode.textContent = `${mode.key} mode at ${(displayFreq / 1000).toFixed(3)} kHz`;
-  els.transparentRisk.textContent = `${riskDisplay}%`;
+  els.transparentRisk.textContent = `${riskDisplay}/100`;
   els.transparentRisk.style.color = color;
   els.transparentMode.textContent = `${mode.name} pressure lobe at ${(displayFreq / 1000).toFixed(3)} kHz.`;
   els.transparentTrim.textContent = `dO/F ${state.controlTrim.toFixed(3)}`;
@@ -2591,7 +2593,7 @@ function updateUI(analysis) {
   const blueprintRisk = document.getElementById("blueprintRisk");
   const blueprintMode = document.getElementById("blueprintMode");
   if (blueprintRisk) {
-    blueprintRisk.textContent = `${riskDisplay}%`;
+    blueprintRisk.textContent = `${riskDisplay}/100`;
     blueprintRisk.style.color = color;
     blueprintMode.textContent = `${mode.name} at ${(displayFreq / 1000).toFixed(3)} kHz.`;
     const modeOverlay = document.getElementById("blueprintModeOverlay");
@@ -2633,7 +2635,7 @@ function updateUI(analysis) {
     mixture: mixture.toFixed(3),
     injector: injectorDeltaP.toFixed(3),
     frequency: (displayFreq / 1000).toFixed(3),
-    risk: `${riskDisplay}%`,
+    risk: `${riskDisplay}/100`,
     mode: mode.key,
     action: state.scenario === "abort" ? "ABORT" : Math.abs(state.controlTrim) > 0.035 ? "TRIM" : "HOLD",
   });
@@ -2650,7 +2652,9 @@ function tick() {
   const samples = generateSamples();
   const spectrum = computeSpectrum(samples);
   const baseAnalysis = analyze(samples, spectrum);
+  const inferenceStartedAt = performance.now();
   const trainedAnalysis = runEdgeModel(samples, baseAnalysis);
+  state.inferenceMs = performance.now() - inferenceStartedAt;
   const analysis = applyReplayAnalysis(trainedAnalysis);
   const displaySpectrum = alignSpectrumWithDecision(spectrum, analysis);
   updateControl(analysis);
@@ -2960,18 +2964,23 @@ async function loadTrainedEdgeModel() {
     const training = state.edgeModel.training;
     els.edgeModelName.textContent = state.edgeModel.name || "CFD-trained edge model";
     const modelKind = state.edgeModel.riskHead?.type === "tiny-mlp-regression" ? "Tiny MLP" : "Edge model";
-    els.edgeModelMeta.textContent = `${modelKind}. ${training?.windowCount ?? "?"} CFD windows from ${
+    els.edgeModelMeta.textContent = `${modelKind} runs in this browser. ${training?.windowCount ?? "?"} overlapping windows from ${
       training?.sourceFiles?.length ?? 4
-    } traces. Risk MAE ${(training?.riskMae ?? 0).toFixed(3)}.`;
+    } traces; ${(training?.riskMae ?? 0).toFixed(3)} training-fit MAE (weak targets, no held-out set).`;
     els.trainingModelName.textContent = state.edgeModel.name || "AeroGuard CFD Edge Model";
-    els.trainingModelMeta.textContent = `Loaded ${training?.sourceFiles?.length ?? 4} CFD traces and ${
-      training?.windowCount ?? "?"
-    } pressure windows from aeroguard_edge_model.json.`;
+    els.trainingModelMeta.textContent = `Tiny MLP inference runs locally in the browser. Training used weak targets derived from the same pressure-feature family; runtime replay is synthetic, not raw CFD streaming.`;
     els.trainingFiles.textContent = String(training?.sourceFiles?.length ?? 4);
     els.trainingWindows.textContent = String(training?.windowCount ?? "?");
     els.trainingMae.textContent = (training?.riskMae ?? 0).toFixed(3);
     els.trainingHead.textContent =
       state.edgeModel.riskHead?.type === "tiny-mlp-regression" ? "Tiny MLP + spectral mode" : "Risk + mode";
+    document.getElementById("overviewTraces").textContent = String(training?.sourceFiles?.length ?? 4);
+    document.getElementById("overviewWindows").textContent = String(training?.windowCount ?? "?");
+    document.getElementById("overviewFeatures").textContent = String(state.edgeModel.featureKeys?.length ?? "?");
+    document.getElementById("overviewMae").textContent = (training?.riskMae ?? 0).toFixed(3);
+    const labels = training?.weakLabelCounts ?? {};
+    document.getElementById("overviewClasses").textContent =
+      `STABLE ${labels.STABLE ?? 0} · L2 ${labels.L2 ?? 0} · T1 ${labels.T1 ?? 0} · T2 ${labels.T2 ?? 0}`;
   } catch (error) {
     state.edgeModel = null;
     els.edgeModelName.textContent = "Heuristic fallback";
