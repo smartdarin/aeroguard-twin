@@ -1839,6 +1839,13 @@ async function initEngineCad() {
         depthWrite: false,
         side: THREE.DoubleSide,
       }),
+      plumeShock: new THREE.MeshBasicMaterial({
+        color: 0x91dfff,
+        transparent: true,
+        opacity: 0.14,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
     };
 
     const cylinderX = (radiusTop, radiusBottom, length, material, x, segments = 80, openEnded = false) => {
@@ -1865,6 +1872,74 @@ async function initEngineCad() {
       const mesh = new THREE.Mesh(geometry, material);
       root.add(mesh);
       return mesh;
+    };
+
+    const smooth01 = (edge0, edge1, value) => {
+      const t = clamp((value - edge0) / (edge1 - edge0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    const createFlowSurface = ({ startX, length, profile, startColor, endColor, opacity, segments = 64, radialSegments = 40 }) => {
+      const positions = [];
+      const flowCoordinates = [];
+      const colors = [];
+      const indices = [];
+      const from = new THREE.Color(startColor);
+      const to = new THREE.Color(endColor);
+
+      for (let i = 0; i <= segments; i += 1) {
+        const t = i / segments;
+        for (let j = 0; j <= radialSegments; j += 1) {
+          const angle = (j / radialSegments) * Math.PI * 2;
+          const radius = profile(t);
+          positions.push(t * length, Math.cos(angle) * radius, Math.sin(angle) * radius);
+          flowCoordinates.push(t, angle);
+          const edgeFade = smooth01(0, 0.12, t) * (1 - smooth01(0.82, 1, t));
+          const axialTint = new THREE.Color().lerpColors(from, to, t);
+          const filament = 0.84 + 0.16 * (0.5 + 0.5 * Math.sin(angle * 7 + t * 15));
+          axialTint.multiplyScalar(edgeFade * filament);
+          colors.push(axialTint.r, axialTint.g, axialTint.b);
+
+          if (i < segments && j < radialSegments) {
+            const a = i * (radialSegments + 1) + j;
+            const b = a + radialSegments + 1;
+            indices.push(a, b, a + 1, b, b + 1, a + 1);
+          }
+        }
+      }
+
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+      geometry.setAttribute("flowCoordinate", new THREE.Float32BufferAttribute(flowCoordinates, 2));
+      geometry.setIndex(indices);
+      const material = new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        opacity,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.x = startX;
+      mesh.userData.flowSurface = { length, profile, flowCoordinates };
+      mesh.userData.noBlueprint = true;
+      root.add(mesh);
+      return mesh;
+    };
+    const animateFlowSurface = (mesh, time, turbulence) => {
+      const flow = mesh.userData.flowSurface;
+      const positions = mesh.geometry.attributes.position;
+      for (let i = 0; i < positions.count; i += 1) {
+        const t = flow.flowCoordinates[i * 2];
+        const angle = flow.flowCoordinates[i * 2 + 1];
+        const flutter = Math.sin(t * 34 - time * 7 + angle * 2.4) * 0.62
+          + Math.sin(t * 67 + time * 4.5 - angle * 3.2) * 0.38;
+        const radius = flow.profile(t) * (1 + flutter * turbulence);
+        const drift = Math.sin(t * 8 - time * 2.1) * turbulence * 0.18 * t;
+        positions.setXYZ(i, t * flow.length, Math.cos(angle) * radius + drift, Math.sin(angle) * radius);
+      }
+      positions.needsUpdate = true;
     };
 
     const bellProfile = [
@@ -1968,26 +2043,56 @@ async function initEngineCad() {
     root.add(sensor);
     tube([[-0.35, 0.58, 0], [-0.35, 0.82, 0], [-0.18, 1.02, 0.18]], 0.014, materials.cryoPipe, 24);
 
-    const flameMaterial = (color, opacity) => new THREE.MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
+    const reactionSheath = createFlowSurface({
+      startX: -0.88,
+      length: 1.22,
+      profile: (t) => 0.035 + 0.19 * Math.pow(Math.sin(Math.PI * t), 0.9),
+      startColor: 0x4ca9ed,
+      endColor: 0xd8f6ff,
+      opacity: 0.34,
     });
-    const flameCore = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 24), flameMaterial(0xff8a32, 0.58));
-    flameCore.position.set(-0.02, 0, 0);
-    flameCore.scale.set(1.36, 0.22, 0.22);
-    root.add(flameCore);
-    const flameHot = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), flameMaterial(0xffe4a0, 0.72));
-    flameHot.position.set(-0.16, 0, 0);
-    flameHot.scale.set(0.86, 0.095, 0.095);
-    root.add(flameHot);
-    const exhaustFlame = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.45, 40, 1, true), flameMaterial(0xff9c46, 0.36));
-    exhaustFlame.rotation.z = -Math.PI / 2;
-    exhaustFlame.position.set(3.27, 0, 0);
-    root.add(exhaustFlame);
+    const reactionCore = createFlowSurface({
+      startX: -0.82,
+      length: 1.12,
+      profile: (t) => 0.025 + 0.085 * Math.pow(Math.sin(Math.PI * t), 1.1),
+      startColor: 0xa7eaff,
+      endColor: 0xdaf6ff,
+      opacity: 0.66,
+      segments: 56,
+      radialSegments: 32,
+    });
+    const exhaustSheath = createFlowSurface({
+      startX: 2.7,
+      length: 1.72,
+      profile: (t) => {
+        const taper = 1 - smooth01(0.82, 1, t);
+        const shockCells = 0.94 + 0.1 * Math.cos(t * Math.PI * 2 * 3.2);
+        const expansion = 1.03 + 0.2 * Math.sin(Math.PI * Math.min(1, t / 0.9));
+        return Math.max(0.012, expansion * shockCells * taper);
+      },
+      startColor: 0xe5f8ff,
+      endColor: 0x3899df,
+      opacity: 0.24,
+      segments: 72,
+      radialSegments: 48,
+    });
+    const exhaustCore = createFlowSurface({
+      startX: 2.72,
+      length: 1.28,
+      profile: (t) => (0.44 + 0.08 * Math.sin(Math.PI * t)) * (1 - smooth01(0.7, 1, t)),
+      startColor: 0xffffff,
+      endColor: 0x8ccfff,
+      opacity: 0.54,
+      segments: 60,
+      radialSegments: 36,
+    });
+    const plumeShockRings = [
+      [2.91, 1.12], [3.27, 1.2], [3.63, 1.17], [3.99, 1.02],
+    ].map(([x, radius]) => {
+      const ring = torusX(x, radius, 0.013, materials.plumeShock.clone(), 80);
+      ring.userData.noBlueprint = true;
+      return ring;
+    });
 
     scene.add(new THREE.HemisphereLight(0xe8f0ef, 0x050606, 2.3));
     const keyLight = new THREE.DirectionalLight(0xffffff, 3.3);
@@ -2030,7 +2135,7 @@ async function initEngineCad() {
     const blueprintEdges = new THREE.Group();
     const blueprintWire = new THREE.Group();
     root.traverse((object) => {
-      if (!object.isMesh) return;
+      if (!object.isMesh || object.userData.noBlueprint) return;
       const edges = new THREE.EdgesGeometry(object.geometry, 24);
       const edgeLines = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x67ddff, transparent: true, opacity: 0.98 }));
       edgeLines.position.copy(object.position);
@@ -2061,7 +2166,7 @@ async function initEngineCad() {
       camera,
       root,
       materials,
-      parts: { chamberShell, chamberLiner, injector, throat, nozzle, exitShadow, ribs, coolingLines, flanges, riskGlow, acousticRings, warmLight, flameCore, flameHot, exhaustFlame },
+      parts: { chamberShell, chamberLiner, injector, throat, nozzle, exitShadow, ribs, coolingLines, flanges, riskGlow, acousticRings, warmLight, reactionSheath, reactionCore, exhaustSheath, exhaustCore, plumeShockRings },
       target: new THREE.Vector3(0, 0, 0),
     };
     state.engineCad.ready = true;
@@ -2143,16 +2248,19 @@ function renderEngineCad({
   parts.warmLight.color.copy(color);
   parts.warmLight.intensity = 0.55 + riskValue * 1.9;
   parts.warmLight.position.x = modeX;
-  const flamePulse = 0.92 + Math.sin(state.time * 14) * 0.08;
-  parts.flameCore.material.opacity = (0.34 + riskValue * 0.3) * flamePulse;
-  parts.flameHot.material.opacity = (0.48 + riskValue * 0.26) * flamePulse;
-  parts.flameCore.scale.set(1.28 + riskValue * 0.24, 0.18 + riskValue * 0.035 + flamePulse * 0.025, 0.18 + riskValue * 0.035);
-  parts.flameHot.scale.set(0.78 + riskValue * 0.18, 0.075 + flamePulse * 0.012, 0.075 + flamePulse * 0.012);
-  parts.exhaustFlame.material.opacity = (0.18 + riskValue * 0.28) * flamePulse;
-  parts.exhaustFlame.scale.set(0.72 + riskValue * 0.34, 0.74 + flamePulse * 0.14, 0.72 + riskValue * 0.34);
-  parts.exhaustFlame.visible = true;
-  parts.flameCore.visible = true;
-  parts.flameHot.visible = true;
+  const flowPulse = 0.97 + Math.sin(state.time * 8) * 0.03;
+  const flowTurbulence = 0.02 + riskValue * 0.045;
+  animateFlowSurface(parts.reactionSheath, state.time, flowTurbulence);
+  animateFlowSurface(parts.reactionCore, state.time + 0.18, flowTurbulence * 0.72);
+  animateFlowSurface(parts.exhaustSheath, state.time + 0.42, flowTurbulence * 1.35);
+  animateFlowSurface(parts.exhaustCore, state.time + 0.6, flowTurbulence);
+  parts.reactionSheath.material.opacity = 0.31 * flowPulse;
+  parts.reactionCore.material.opacity = 0.62 * flowPulse;
+  parts.exhaustSheath.material.opacity = 0.22 * flowPulse;
+  parts.exhaustCore.material.opacity = 0.5 * flowPulse;
+  parts.plumeShockRings.forEach((ring, index) => {
+    ring.material.opacity = (0.08 + 0.055 * (0.5 + 0.5 * Math.sin(state.time * 7 - index * 0.9))) * flowPulse;
+  });
 
   parts.acousticRings.forEach((ring, index) => {
     ring.position.x = modeX + (index - 1) * 0.1;
