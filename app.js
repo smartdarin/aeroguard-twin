@@ -2206,9 +2206,11 @@ function renderEngineCad({
   const yaw = state.engineView.yaw;
   const pitch = state.engineView.pitch;
   const narrowViewportBoost = camera.aspect < 1.25 ? 1.38 : 1;
-  const distance = (4.9 * narrowViewportBoost) / state.engineView.zoom;
-  camera.position.set(Math.sin(yaw) * distance, Math.sin(pitch) * distance + 0.2, Math.cos(yaw) * distance);
-  camera.lookAt(target);
+  const blueprintTargetX = useBlueprint ? 1.32 : 0;
+  const baseDistance = useBlueprint ? 6.35 : 4.9;
+  const distance = (baseDistance * narrowViewportBoost) / state.engineView.zoom;
+  camera.position.set(blueprintTargetX + Math.sin(yaw) * distance, Math.sin(pitch) * distance + 0.2, Math.cos(yaw) * distance);
+  camera.lookAt(blueprintTargetX, 0, 0);
 
   const riskValue = clamp(risk, 0.02, 0.99);
   const color = new THREE.Color(riskColor(riskValue));
