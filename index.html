@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AeroGuard Twin | SIL Prototype</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="styles.css?v=20261202-impact-v1" />
+    <link rel="stylesheet" href="styles.css?v=20261202-impact-v2" />
   </head>
   <body>
     <div class="app-shell">
@@ -373,6 +373,27 @@
             </div>
           </div>
 
+          <div class="assessment-brief" aria-label="Three-part live assessment">
+            <div class="assessment-brief-heading">
+              <span>Read this run</span>
+              <strong>Signal → classification → simulated response</strong>
+            </div>
+            <div class="assessment-brief-grid">
+              <div>
+                <span>Signal</span>
+                <strong id="assessmentSignal">Awaiting replay</strong>
+              </div>
+              <div>
+                <span>Classification</span>
+                <strong id="assessmentClassification">Model ready</strong>
+              </div>
+              <div>
+                <span>Response</span>
+                <strong id="assessmentResponse">No command</strong>
+              </div>
+            </div>
+          </div>
+
           <div class="model-card">
               <span>Browser model artifact</span>
             <strong id="edgeModelName">Loading CFD model</strong>
@@ -566,6 +587,6 @@
       </main>
     </div>
 
-    <script src="app.js?v=20261202-impact-v1"></script>
+    <script src="app.js?v=20261202-impact-v2"></script>
   </body>
 </html>

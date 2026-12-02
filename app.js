@@ -100,6 +100,9 @@ const els = {
   overviewInference: document.getElementById("overviewInference"),
   overviewDecision: document.getElementById("overviewDecision"),
   overviewDecisionDetail: document.getElementById("overviewDecisionDetail"),
+  assessmentSignal: document.getElementById("assessmentSignal"),
+  assessmentClassification: document.getElementById("assessmentClassification"),
+  assessmentResponse: document.getElementById("assessmentResponse"),
   overviewMode: document.getElementById("overviewMode"),
   overviewAction: document.getElementById("overviewAction"),
   overviewModel: document.getElementById("overviewModel"),
@@ -2744,6 +2747,19 @@ function updateUI(analysis) {
     analysis.risk > 0.72 ? "Model score is in the high demonstration band." :
     analysis.risk > 0.45 ? "Model score is in the watch demonstration band." :
     "Model score is in the low demonstration band.";
+
+  const responseLabel = state.scenario === "abort"
+    ? "Shutdown path"
+    : !els.armedToggle.checked
+      ? "Monitor only"
+      : Math.abs(state.controlTrim) > 0.035
+        ? "Bounded trim"
+        : "Hold setpoint";
+
+  els.assessmentSignal.textContent = `${mode.key} · ${(displayFreq / 1000).toFixed(2)} kHz`;
+  els.assessmentClassification.textContent = `${riskDisplay}/100 ${analysis.risk > 0.72 ? "high" : analysis.risk > 0.45 ? "watch" : "low"}`;
+  els.assessmentClassification.style.color = color;
+  els.assessmentResponse.textContent = responseLabel;
 
   els.dominantText.textContent = `${riskState} Highest modeled mode band: ${mode.fullName}. Bars show spectral energy, not formal feature attribution.`;
 
