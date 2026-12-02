@@ -218,7 +218,8 @@ function standardizeDataset(windows) {
   return { means, stds };
 }
 
-function trainRiskHead(windows) {
+function trainRiskHead(windows, initialSeed = null) {
+  if (Number.isFinite(initialSeed)) seed = initialSeed >>> 0;
   const inputCount = FEATURE_KEYS.length;
   const hiddenCount = 8;
   const inputWeights = Array.from({ length: hiddenCount }, () =>
@@ -283,6 +284,22 @@ function trainRiskHead(windows) {
   };
 }
 
+function bootstrapSample(windows, initialSeed) {
+  let localSeed = initialSeed >>> 0;
+  const nextRandom = () => {
+    localSeed = (localSeed * 1664525 + 1013904223) >>> 0;
+    return localSeed / 4294967296;
+  };
+  return Array.from({ length: windows.length }, () => windows[Math.floor(nextRandom() * windows.length)]);
+}
+
+function trainRiskEnsemble(windows, memberCount = 5) {
+  return Array.from({ length: memberCount }, (_, index) => {
+    const sampledWindows = bootstrapSample(windows, 7001 + index * 7919);
+    return trainRiskHead(sampledWindows, 1009 + index * 4093);
+  });
+}
+
 function trainModeCentroids(windows) {
   const labels = ["STABLE", ...MODES.map((mode) => mode.key)];
   return labels.map((label) => {
@@ -325,6 +342,256 @@ function predictRisk(row, riskHead) {
   return clamp(sigmoid(output), 0.02, 0.99);
 }
 
+function median(values) {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+function dominantEnergy(row) {
+  return Math.max(row.raw.l2Energy, row.raw.t1Energy, row.raw.t2Energy);
+}
+
+function temporalInput(current, previous) {
+  const previousMode = previous ? MODES[previous.dominantIndex] : MODES[current.dominantIndex];
+  const currentMode = MODES[current.dominantIndex];
+  return [
+    current.riskTarget,
+    previous?.riskTarget ?? current.riskTarget,
+    current.raw.growth,
+    current.raw.concentration,
+    dominantEnergy(current),
+    (currentMode.freq - previousMode.freq) / 1000,
+  ];
+}
+
+function makeTemporalExamples(windows) {
+  const byFile = new Map();
+  windows.forEach((window) => {
+    const entries = byFile.get(window.file) || [];
+    entries.push(window);
+    byFile.set(window.file, entries);
+  });
+
+  const examples = [];
+  byFile.forEach((entries, sourceFile) => {
+    const ordered = [...entries].sort((a, b) => a.time - b.time);
+    for (let index = 0; index < ordered.length - 1; index += 1) {
+      const current = ordered[index];
+      const previous = ordered[index - 1];
+      const next = ordered[index + 1];
+      examples.push({
+        sourceFile,
+        x: temporalInput(current, previous),
+        y: next.riskTarget,
+        windowStepSeconds: Math.max(0, next.time - current.time),
+      });
+    }
+  });
+  return examples;
+}
+
+function solveLinearSystem(matrix, vector) {
+  const n = vector.length;
+  const augmented = matrix.map((row, index) => [...row, vector[index]]);
+
+  for (let pivot = 0; pivot < n; pivot += 1) {
+    let pivotRow = pivot;
+    for (let row = pivot + 1; row < n; row += 1) {
+      if (Math.abs(augmented[row][pivot]) > Math.abs(augmented[pivotRow][pivot])) pivotRow = row;
+    }
+    if (Math.abs(augmented[pivotRow][pivot]) < 1e-10) return new Array(n).fill(0);
+    [augmented[pivot], augmented[pivotRow]] = [augmented[pivotRow], augmented[pivot]];
+
+    const divisor = augmented[pivot][pivot];
+    for (let column = pivot; column <= n; column += 1) augmented[pivot][column] /= divisor;
+
+    for (let row = 0; row < n; row += 1) {
+      if (row === pivot) continue;
+      const factor = augmented[row][pivot];
+      for (let column = pivot; column <= n; column += 1) {
+        augmented[row][column] -= factor * augmented[pivot][column];
+      }
+    }
+  }
+
+  return augmented.map((row) => row[n]);
+}
+
+function fitRidgeForecaster(examples, ridge = 0.18) {
+  if (!examples.length) return null;
+  const featureCount = examples[0].x.length;
+  const means = new Array(featureCount).fill(0);
+  const stds = new Array(featureCount).fill(1);
+
+  for (let feature = 0; feature < featureCount; feature += 1) {
+    const values = examples.map((example) => example.x[feature]);
+    means[feature] = mean(values);
+    stds[feature] = std(values, means[feature]) || 1;
+  }
+
+  const size = featureCount + 1;
+  const xtx = Array.from({ length: size }, () => new Array(size).fill(0));
+  const xty = new Array(size).fill(0);
+
+  examples.forEach((example) => {
+    const vector = [1, ...example.x.map((value, index) => (value - means[index]) / stds[index])];
+    for (let row = 0; row < size; row += 1) {
+      xty[row] += vector[row] * example.y;
+      for (let column = 0; column < size; column += 1) xtx[row][column] += vector[row] * vector[column];
+    }
+  });
+
+  for (let index = 1; index < size; index += 1) xtx[index][index] += ridge;
+  const solved = solveLinearSystem(xtx, xty);
+  return {
+    type: "ridge-next-window-forecast",
+    featureKeys: [
+      "current_risk",
+      "previous_risk",
+      "pressure_growth",
+      "spectral_concentration",
+      "dominant_mode_energy",
+      "frequency_drift_khz",
+    ],
+    intercept: solved[0],
+    weights: solved.slice(1),
+    means,
+    stds,
+    ridge,
+  };
+}
+
+function predictForecast(head, rawFeatures) {
+  if (!head) return 0.5;
+  const value = head.intercept + rawFeatures.reduce(
+    (sum, feature, index) => sum + (head.weights[index] ?? 0) * ((feature - head.means[index]) / (head.stds[index] || 1)),
+    0,
+  );
+  return clamp(value, 0.02, 0.99);
+}
+
+function classificationMetrics(predictions, threshold = 0.45) {
+  let truePositive = 0;
+  let falsePositive = 0;
+  let falseNegative = 0;
+  predictions.forEach(({ predicted, actual }) => {
+    const predictedEvent = predicted >= threshold;
+    const actualEvent = actual >= threshold;
+    if (predictedEvent && actualEvent) truePositive += 1;
+    else if (predictedEvent) falsePositive += 1;
+    else if (actualEvent) falseNegative += 1;
+  });
+  const precision = truePositive / Math.max(1, truePositive + falsePositive);
+  const recall = truePositive / Math.max(1, truePositive + falseNegative);
+  return {
+    threshold,
+    precision,
+    recall,
+    f1: (2 * precision * recall) / Math.max(1e-9, precision + recall),
+    falseAlarms: falsePositive,
+    events: truePositive + falseNegative,
+  };
+}
+
+function trainForecastHead(examples) {
+  const head = fitRidgeForecaster(examples);
+  const sourceFiles = [...new Set(examples.map((example) => example.sourceFile))];
+  const folds = [];
+  const holdoutPredictions = [];
+
+  sourceFiles.forEach((sourceFile) => {
+    const training = examples.filter((example) => example.sourceFile !== sourceFile);
+    const holdout = examples.filter((example) => example.sourceFile === sourceFile);
+    const foldHead = fitRidgeForecaster(training);
+    if (!foldHead || !holdout.length) return;
+    const predictions = holdout.map((example) => ({
+      predicted: predictForecast(foldHead, example.x),
+      actual: example.y,
+    }));
+    holdoutPredictions.push(...predictions);
+    folds.push({
+      holdoutSource: sourceFile,
+      samples: holdout.length,
+      mae: mean(predictions.map((prediction) => Math.abs(prediction.predicted - prediction.actual))),
+    });
+  });
+
+  const mae = holdoutPredictions.length
+    ? mean(holdoutPredictions.map((prediction) => Math.abs(prediction.predicted - prediction.actual)))
+    : null;
+  const rmse = holdoutPredictions.length
+    ? Math.sqrt(mean(holdoutPredictions.map((prediction) => (prediction.predicted - prediction.actual) ** 2)))
+    : null;
+  const steps = examples.map((example) => example.windowStepSeconds).filter((value) => value > 0);
+
+  return {
+    ...head,
+    runtimeHorizonsMs: [100, 250, 500],
+    trainExampleCount: examples.length,
+    validation: {
+      method: "leave-one-source-trace-out",
+      folds,
+      sampleCount: holdoutPredictions.length,
+      weakTargetMae: mae,
+      weakTargetRmse: rmse,
+      weakTargetClassification: classificationMetrics(holdoutPredictions),
+      medianWindowStepSeconds: median(steps),
+      caveat: "Forecast targets are weak pressure-feature labels. Source-wise folds prevent overlap leakage but do not establish early-warning performance on independently labeled instability events.",
+    },
+  };
+}
+
+function buildPhysicsMetadata(windows) {
+  const growth = windows.map((window) => window.raw.growth);
+  const concentration = windows.map((window) => window.raw.concentration);
+  return {
+    status: "pressure-feature consistency layer",
+    features: [
+      { key: "mode_frequency", source: "pressure spectrum", purpose: "identify resonant band" },
+      { key: "pressure_rms", source: "pressure window", purpose: "measure oscillation intensity" },
+      { key: "modal_energy", source: "Goertzel band energy", purpose: "identify dominant mode" },
+      { key: "growth_rate", source: "window-to-window RMS", purpose: "identify increasing oscillation" },
+      { key: "acoustic_damping_proxy", source: "negative modal-energy slope", purpose: "estimate decay tendency" },
+      { key: "frequency_drift", source: "successive ridge estimate", purpose: "track changing resonance" },
+    ],
+    rayleigh: {
+      available: false,
+      reason: "A defensible Rayleigh index requires fluctuating heat-release q' with pressure p' in space and time. The bundled traces contain pressure only.",
+    },
+    reference: {
+      growthP95: percentile(growth.map((value) => Math.abs(value)), 0.95),
+      concentrationP95: percentile(concentration, 0.95),
+    },
+  };
+}
+
+function buildUncertaintyMetadata(forecastHead, riskEnsemble) {
+  const validationMae = forecastHead?.validation?.weakTargetMae ?? 0.08;
+  return {
+    method: "bootstrapped tiny-MLP ensemble plus feature-distance coverage check",
+    members: riskEnsemble.length,
+    baseSpread: clamp(validationMae * 1.35, 0.04, 0.22),
+    calibration: "not calibrated",
+    caveat: "Spread is based on disagreement across bootstrap-trained MLP heads. It is not a calibrated probability interval or safety guarantee.",
+  };
+}
+
+function buildSensorFusionMetadata() {
+  return {
+    status: "optional multi-sensor fusion architecture",
+    supportedInputs: [
+      { key: "pressure_mpa", source: "dynamic pressure transducer", bundled: true },
+      { key: "injector_dp_mpa", source: "injector differential pressure", bundled: true },
+      { key: "temperature_k", source: "thermal sensor or CFD field", bundled: false },
+      { key: "acceleration_g", source: "structural accelerometer or FEA proxy", bundled: false },
+      { key: "heat_release_proxy", source: "CFD heat-release export", bundled: false },
+    ],
+    fallback: "When optional columns are absent, the dashboard may show clearly labeled derived proxies. Those proxies are not independent measurements.",
+  };
+}
+
 function nearestLabel(row, centroids) {
   let best = centroids[0];
   let bestDistance = Infinity;
@@ -340,7 +607,7 @@ function nearestLabel(row, centroids) {
 
 function writeReplayCsv(windows, riskHead) {
   const rows = [
-    "pressure_mpa,mixture_of,injector_dp_mpa,frequency_hz,sample_rate_ksa,growth_rate,source_file",
+    "pressure_mpa,mixture_of,injector_dp_mpa,frequency_hz,sample_rate_ksa,growth_rate,temperature_k_proxy,acceleration_g_proxy,heat_release_proxy,rayleigh_proxy,sensor_origin,source_file",
   ];
   let trim = 0;
   windows.forEach((row) => {
@@ -350,6 +617,10 @@ function writeReplayCsv(windows, riskHead) {
     const pressure = row.raw.meanPressure / 1.75;
     const mixture = 5.92 + trim;
     const injectorDp = 1.34 + risk * 0.35;
+    const temperatureProxy = 2870 + risk * 520 + row.raw.concentration * 35;
+    const accelerationProxy = 0.015 + risk * 0.82 + Math.abs(row.raw.growth) * 0.18;
+    const heatReleaseProxy = clamp(0.08 + risk * 0.78 + Math.max(0, row.raw.growth) * 0.12, 0, 1);
+    const rayleighProxy = heatReleaseProxy * Math.max(0, row.raw.growth) * 0.7;
     rows.push(
       [
         pressure.toFixed(3),
@@ -358,6 +629,11 @@ function writeReplayCsv(windows, riskHead) {
         Math.round(mode.freq),
         (row.sampleRate / 1000).toFixed(2),
         row.raw.growth.toFixed(4),
+        temperatureProxy.toFixed(1),
+        accelerationProxy.toFixed(4),
+        heatReleaseProxy.toFixed(4),
+        rayleighProxy.toFixed(4),
+        "pressure-derived-proxy",
         `"${row.file}"`,
       ].join(","),
     );
@@ -373,16 +649,21 @@ function main() {
 
   const { reports, windows } = buildDataset();
   const normalizer = standardizeDataset(windows);
-  const riskHead = trainRiskHead(windows);
+  const riskHead = trainRiskHead(windows, 42);
+  const riskEnsemble = trainRiskEnsemble(windows);
   const centroids = trainModeCentroids(windows);
   const energyHead = trainModeEnergyHead(windows);
+  const forecastHead = trainForecastHead(makeTemporalExamples(windows));
+  const physics = buildPhysicsMetadata(windows);
+  const uncertainty = buildUncertaintyMetadata(forecastHead, riskEnsemble);
+  const sensorFusion = buildSensorFusionMetadata();
   const predictions = windows.map((row) => predictRisk(row, riskHead));
   const mae = mean(windows.map((row, index) => Math.abs(row.riskTarget - predictions[index])));
   const modeAccuracy = windows.filter((row) => MODES[row.dominantIndex].key === row.label || row.label === "STABLE").length / Math.max(1, windows.length);
 
   const model = {
     name: "AeroGuard CFD Edge Model",
-    version: "0.3.0",
+    version: "0.4.1-research-sil",
     trainedAt: new Date().toISOString(),
     caveat:
       "Round 2 SIL model trained on four CFD pressure-monitor traces using weak labels derived from pressure-window spectral features.",
@@ -390,12 +671,17 @@ function main() {
     featureKeys: FEATURE_KEYS,
     normalizer,
     riskHead,
+    riskEnsemble,
     modeHead: {
       type: "spectral-energy-argmax",
       description: "Classifies the active acoustic mode by comparing learned energy scores around L2/T1/T2 bands.",
       ...energyHead,
       fallbackCentroids: centroids,
     },
+    forecastHead,
+    uncertainty,
+    physics,
+    sensorFusion,
     training: {
       sourceFiles: reports.map((report) => ({
         file: report.file,
@@ -407,6 +693,7 @@ function main() {
       weakLabelCounts: energyHead.labelCounts,
       riskMae: mae,
       modeSelfAccuracy: modeAccuracy,
+      validation: forecastHead.validation,
     },
   };
 

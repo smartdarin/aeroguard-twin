@@ -103,6 +103,40 @@ const els = {
   assessmentSignal: document.getElementById("assessmentSignal"),
   assessmentClassification: document.getElementById("assessmentClassification"),
   assessmentResponse: document.getElementById("assessmentResponse"),
+  forecastCanvas: document.getElementById("forecastCanvas"),
+  controlComparisonCanvas: document.getElementById("controlComparisonCanvas"),
+  forecastNow: document.getElementById("forecastNow"),
+  forecast100: document.getElementById("forecast100"),
+  forecast250: document.getElementById("forecast250"),
+  forecast500: document.getElementById("forecast500"),
+  forecastInterval: document.getElementById("forecastInterval"),
+  forecastQuality: document.getElementById("forecastQuality"),
+  forecastCaption: document.getElementById("forecastCaption"),
+  physicsDamping: document.getElementById("physicsDamping"),
+  physicsDrift: document.getElementById("physicsDrift"),
+  rayleighValue: document.getElementById("rayleighValue"),
+  rayleighText: document.getElementById("rayleighText"),
+  sensorPressure: document.getElementById("sensorPressure"),
+  sensorInjector: document.getElementById("sensorInjector"),
+  sensorThermal: document.getElementById("sensorThermal"),
+  sensorStructural: document.getElementById("sensorStructural"),
+  fusionScore: document.getElementById("fusionScore"),
+  fusionText: document.getElementById("fusionText"),
+  comparisonNoPeak: document.getElementById("comparisonNoPeak"),
+  comparisonThresholdPeak: document.getElementById("comparisonThresholdPeak"),
+  comparisonPredictivePeak: document.getElementById("comparisonPredictivePeak"),
+  comparisonLead: document.getElementById("comparisonLead"),
+  comparisonCaption: document.getElementById("comparisonCaption"),
+  validationMethod: document.getElementById("validationMethod"),
+  validationFolds: document.getElementById("validationFolds"),
+  validationMae: document.getElementById("validationMae"),
+  validationF1: document.getElementById("validationF1"),
+  validationFalseAlarms: document.getElementById("validationFalseAlarms"),
+  validationCaveat: document.getElementById("validationCaveat"),
+  twinLayerTitle: document.getElementById("twinLayerTitle"),
+  twinLayerDetail: document.getElementById("twinLayerDetail"),
+  twinLayerSource: document.getElementById("twinLayerSource"),
+  systemLayerScope: document.getElementById("systemLayerScope"),
   overviewMode: document.getElementById("overviewMode"),
   overviewAction: document.getElementById("overviewAction"),
   overviewModel: document.getElementById("overviewModel"),
@@ -144,6 +178,8 @@ const ctx = {
   trend: els.trend.getContext("2d"),
   engine: els.engine.getContext("2d"),
   transparentEngine: null,
+  forecast: els.forecastCanvas?.getContext("2d") ?? null,
+  controlComparison: els.controlComparisonCanvas?.getContext("2d") ?? null,
 };
 
 const state = {
@@ -160,6 +196,7 @@ const state = {
   dominant: modes[0],
   previousModeEnergy: 0.18,
   previousModelRms: 0,
+  previousDisplayFrequency: modes[0].freq,
   edgeModel: null,
   inferenceMs: null,
   externalFrame: null,
@@ -177,6 +214,13 @@ const state = {
   burstMode: 0,
   nextBurstAt: 1.2,
   frequencyWalk: 0,
+  physicsLayer: "acoustic",
+  research: {
+    forecast: null,
+    uncertainty: null,
+    sensors: null,
+    controlComparison: null,
+  },
   telemetry: {
     pressure: 9.705,
     mixture: 5.92,
@@ -527,7 +571,9 @@ function extractEdgeModelFeatures(samples) {
 
 function runEdgeModel(samples, fallbackAnalysis) {
   const model = state.edgeModel;
-  if (!model?.featureKeys?.length || !model?.riskHead) return fallbackAnalysis;
+  if (!model?.featureKeys?.length || !model?.riskHead) {
+    return { ...fallbackAnalysis, modelRisk: fallbackAnalysis.risk, edgeFeatures: null, standardized: [] };
+  }
 
   const extracted = extractEdgeModelFeatures(samples);
   const standardized = model.featureKeys.map((key) => {
@@ -557,6 +603,8 @@ function runEdgeModel(samples, fallbackAnalysis) {
     modeScores,
     dominant,
     modelRisk,
+    edgeFeatures: extracted.raw,
+    standardized,
   };
 }
 
@@ -582,6 +630,174 @@ function predictEdgeRisk(riskHead, standardized) {
   }
 
   return state.risk;
+}
+
+function meanOf(values) {
+  return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+}
+
+function standardDeviation(values, average = meanOf(values)) {
+  if (!values.length) return 0;
+  return Math.sqrt(meanOf(values.map((value) => (value - average) ** 2)));
+}
+
+function estimateModelUncertainty(risk, standardized) {
+  const metadata = state.edgeModel?.uncertainty;
+  const ensembleHeads = state.edgeModel?.riskEnsemble;
+  const predictions = ensembleHeads?.length
+    ? ensembleHeads.map((head) => predictEdgeRisk(head, standardized))
+    : [risk];
+  const ensembleSpread = standardDeviation(predictions);
+  const averageDistance = meanOf(standardized.map((value) => Math.abs(value)));
+  const coverage = clamp(1 - Math.max(0, averageDistance - 0.8) / 2.1, 0.12, 0.98);
+  const baseSpread = metadata?.baseSpread ?? 0.1;
+  const halfWidth = clamp(baseSpread * 0.42 + ensembleSpread * 1.25 + (1 - coverage) * 0.16, 0.035, 0.34);
+  const quality = coverage > 0.74
+    ? "Feature envelope aligned with available training windows"
+    : coverage > 0.45
+      ? "Feature envelope is partially extrapolative"
+      : "Feature envelope is weakly represented by available training data";
+
+  return {
+    lower: clamp(risk - halfWidth, 0.02, 0.99),
+    upper: clamp(risk + halfWidth, 0.02, 0.99),
+    halfWidth,
+    ensembleSpread,
+    coverage,
+    quality,
+  };
+}
+
+function predictTemporalRisk(head, rawFeatures, fallbackRisk) {
+  if (!head?.weights?.length) return fallbackRisk;
+  const predicted = head.intercept + rawFeatures.reduce(
+    (sum, value, index) => sum + (head.weights[index] ?? 0) * ((value - (head.means?.[index] ?? 0)) / (head.stds?.[index] || 1)),
+    0,
+  );
+  return clamp(predicted, 0.02, 0.99);
+}
+
+function forecastInstability(analysis, displayFreq) {
+  const features = analysis.edgeFeatures || {};
+  const currentRisk = clamp(analysis.risk, 0.02, 0.99);
+  const previousRisk = state.research.forecast?.points?.[0]?.risk ?? currentRisk;
+  const dominantEnergy = Math.max(features.l2Energy ?? 0, features.t1Energy ?? 0, features.t2Energy ?? 0);
+  const driftKHz = (displayFreq - state.previousDisplayFrequency) / 1000;
+  const raw = [
+    currentRisk,
+    previousRisk,
+    features.growth ?? analysis.growth ?? 0,
+    features.concentration ?? 1,
+    dominantEnergy,
+    driftKHz,
+  ];
+  const head = state.edgeModel?.forecastHead;
+  const oneStep = predictTemporalRisk(head, raw, currentRisk + Math.max(0, analysis.growth) * 0.16);
+  const trend = clamp(oneStep - currentRisk, -0.24, 0.24);
+  const next = (horizonScale) => clamp(
+    currentRisk + trend * horizonScale + Math.max(0, analysis.growth) * (0.08 * horizonScale),
+    0.02,
+    0.99,
+  );
+  const points = [
+    { ms: 0, risk: currentRisk },
+    { ms: 100, risk: next(0.72) },
+    { ms: 250, risk: next(1.28) },
+    { ms: 500, risk: next(1.9) },
+  ];
+  return {
+    points,
+    trend,
+    oneStep,
+    description: head
+      ? "Separate ridge baseline extrapolates the current weak-label risk state across illustrative SIL horizons."
+      : "Forecast head unavailable; the display is using a local trend fallback.",
+  };
+}
+
+function deriveSensorFusion(analysis, pressure, injectorDeltaP) {
+  const frame = state.externalFrame || {};
+  const proxyOrigin = /proxy|derived|synthetic/i.test(String(frame.sensorOrigin || ""));
+  const hasTemperatureData = Number.isFinite(frame.temperatureK);
+  const hasAccelerationData = Number.isFinite(frame.accelerationG);
+  const hasHeatReleaseData = Number.isFinite(frame.heatReleaseProxy);
+  const hasTemperature = hasTemperatureData && !proxyOrigin;
+  const hasAcceleration = hasAccelerationData && !proxyOrigin;
+  const hasHeatRelease = hasHeatReleaseData && !proxyOrigin;
+  const temperature = hasTemperatureData ? frame.temperatureK : 2870 + analysis.risk * 520;
+  const acceleration = hasAccelerationData
+    ? frame.accelerationG
+    : 0.015 + analysis.risk * 0.82 + Math.abs(analysis.growth) * 0.12;
+  const heatRelease = hasHeatReleaseData ? frame.heatReleaseProxy : undefined;
+  const rayleigh = Number.isFinite(frame.rayleighIndex) && !proxyOrigin ? frame.rayleighIndex : undefined;
+  const independentCount = [hasTemperature, hasAcceleration, hasHeatRelease].filter(Boolean).length;
+  const evidenceState = independentCount
+    ? `${independentCount} optional channel${independentCount > 1 ? "s" : ""} supplied`
+    : "Pressure and injector channels only; optional channels are derived proxies";
+  const fusionAdjustment = independentCount
+    ? clamp((Math.max(0, acceleration - 0.15) * 0.08) + (heatRelease ?? 0) * 0.05, 0, 0.16)
+    : 0;
+
+  return {
+    pressure,
+    injectorDeltaP,
+    temperature,
+    acceleration,
+    heatRelease,
+    rayleigh,
+    hasTemperature,
+    hasAcceleration,
+    hasHeatRelease,
+    proxyOrigin,
+    independentCount,
+    evidenceState,
+    fusionRisk: clamp(analysis.risk + fusionAdjustment, 0.02, 0.99),
+  };
+}
+
+function runPlantController(kind, drive, forecastRisk) {
+  const samples = [];
+  let amplitude = clamp(0.12 + drive * 0.35, 0.08, 0.72);
+  let interventionAt = null;
+  let peak = amplitude;
+
+  for (let step = 0; step <= 80; step += 1) {
+    const time = step * 0.05;
+    const thresholdCondition = amplitude > 0.56;
+    const predictiveCondition = forecastRisk > 0.46 || (forecastRisk > 0.36 && drive > 0.44);
+    const active = kind === "threshold" ? thresholdCondition : kind === "predictive" ? predictiveCondition : false;
+    const control = active ? (kind === "predictive" ? 0.62 : 0.49) : 0;
+    if (active && interventionAt === null) interventionAt = time;
+
+    const excitation = drive * (0.94 + 0.11 * Math.sin(time * 3.1));
+    const growth = 0.78 * excitation * amplitude + 0.19 * excitation;
+    const nonlinearDamping = 0.56 * amplitude * amplitude;
+    const correctiveDamping = control * (0.78 + amplitude * 0.48);
+    amplitude = clamp(amplitude + 0.05 * (growth - nonlinearDamping - correctiveDamping), 0.03, 1.2);
+    peak = Math.max(peak, amplitude);
+    samples.push({ time, amplitude, control });
+  }
+
+  return { samples, peak, interventionAt };
+}
+
+function simulateControlComparison(analysis, forecast) {
+  const drive = clamp(analysis.risk * 0.88 + Math.max(0, analysis.growth) * 0.62 + 0.12, 0.12, 0.92);
+  const noIntervention = runPlantController("none", drive, forecast.points[3].risk);
+  const threshold = runPlantController("threshold", drive, forecast.points[3].risk);
+  const predictive = runPlantController("predictive", drive, forecast.points[3].risk);
+  const lead = threshold.interventionAt !== null && predictive.interventionAt !== null
+    ? Math.max(0, threshold.interventionAt - predictive.interventionAt)
+    : 0;
+  return { noIntervention, threshold, predictive, lead, drive };
+}
+
+function computeResearchState(analysis, pressure, injectorDeltaP, displayFreq) {
+  const forecast = forecastInstability(analysis, displayFreq);
+  const uncertainty = estimateModelUncertainty(analysis.risk, analysis.standardized || []);
+  const sensors = deriveSensorFusion(analysis, pressure, injectorDeltaP);
+  const controlComparison = simulateControlComparison(analysis, forecast);
+  return { forecast, uncertainty, sensors, controlComparison };
 }
 
 function applyReplayAnalysis(analysis) {
@@ -2296,16 +2512,31 @@ function renderEngineCad({
   camera.lookAt(targetX, 0, 0);
 
   const riskValue = clamp(risk, 0.02, 0.99);
-  const color = new THREE.Color(riskColor(riskValue));
+  const thermalInput = state.research?.sensors?.temperature ?? (2870 + riskValue * 520);
+  const thermalNorm = clamp((thermalInput - 2800) / 650, 0, 1);
+  const layer = state.physicsLayer;
+  const color = new THREE.Color(
+    layer === "thermal" ? (thermalNorm > 0.7 ? 0xef665f : 0xf1b84d) :
+    layer === "structural" ? 0x9b8cff :
+    riskColor(riskValue),
+  );
   const modeX = -0.48;
   const pulse = 0.5 + Math.sin(state.time * 5.8) * 0.5;
 
   materials.riskGlow.color.copy(color);
   materials.ringGlow.color.copy(color);
-  materials.riskGlow.opacity = riskValue < 0.25 ? 0 : 0.03 + riskValue * 0.16;
-  materials.ringGlow.opacity = riskValue < 0.25 ? 0.015 : 0.08 + riskValue * 0.32;
-  materials.liner.emissive.set(riskValue > 0.72 ? 0x5a120e : riskValue > 0.46 ? 0x3b2208 : 0x1a1007);
-  materials.liner.color.set(riskValue > 0.72 ? 0xd79a63 : 0xb87445);
+  materials.riskGlow.opacity = layer === "acoustic" && riskValue < 0.25 ? 0 : 0.03 + riskValue * 0.16;
+  materials.ringGlow.opacity = layer === "acoustic" && riskValue < 0.25 ? 0.015 : 0.08 + riskValue * 0.32;
+  materials.liner.emissive.set(
+    layer === "thermal" ? (thermalNorm > 0.7 ? 0x661507 : 0x4f2508) :
+    layer === "structural" ? 0x150f42 :
+    riskValue > 0.72 ? 0x5a120e : riskValue > 0.46 ? 0x3b2208 : 0x1a1007,
+  );
+  materials.liner.color.set(
+    layer === "thermal" ? (thermalNorm > 0.7 ? 0xe86e43 : 0xd89b56) :
+    layer === "structural" ? 0x7473b7 :
+    riskValue > 0.72 ? 0xd79a63 : 0xb87445,
+  );
   materials.shell.transparent = useTransparent;
   materials.shell.opacity = useTransparent ? 0.07 : 0.94 + riskValue * 0.03;
   materials.shell.depthWrite = !useTransparent;
@@ -2315,8 +2546,8 @@ function renderEngineCad({
   materials.liner.depthWrite = !useTransparent;
   materials.liner.side = useTransparent ? THREE.DoubleSide : THREE.FrontSide;
   const standardSurfaceColors = {
-    shell: 0x868d88,
-    liner: riskValue > 0.72 ? 0xd79a63 : 0xb87445,
+    shell: layer === "structural" ? 0x596783 : layer === "thermal" ? 0x78746d : 0x868d88,
+    liner: layer === "thermal" ? (thermalNorm > 0.7 ? 0xe86e43 : 0xd89b56) : layer === "structural" ? 0x7473b7 : riskValue > 0.72 ? 0xd79a63 : 0xb87445,
     injector: 0x343b38,
     nozzle: 0x22272a,
   };
@@ -2327,6 +2558,12 @@ function renderEngineCad({
   blueprintWire.visible = useBlueprint;
   materials.shell.color.set(useBlueprint ? 0x147db6 : standardSurfaceColors.shell);
   materials.liner.color.set(useBlueprint ? 0x0d5f9a : standardSurfaceColors.liner);
+  const structuralPulse = layer === "structural"
+    ? Math.sin(state.time * 13.2) * (0.006 + riskValue * 0.012)
+    : 0;
+  parts.chamberShell.scale.set(1, 1 + structuralPulse, 1 - structuralPulse * 0.42);
+  parts.chamberLiner.scale.set(1, 1 + structuralPulse * 0.78, 1 - structuralPulse * 0.32);
+  parts.throat.scale.set(1, 1 + structuralPulse * 0.4, 1 - structuralPulse * 0.18);
   parts.riskGlow.position.set(modeX, 0, 0);
   parts.riskGlow.scale.set(0.72 + riskValue * 0.78 + pulse * riskValue * 0.08, 0.32 + riskValue * 0.18, 0.32 + riskValue * 0.18);
   parts.warmLight.color.copy(color);
@@ -2349,7 +2586,7 @@ function renderEngineCad({
 
   parts.acousticRings.forEach((ring) => { ring.visible = false; });
   Object.entries(parts.modeHotspots).forEach(([key, markerSet]) => {
-    const active = (useBlueprint || (useOverview && state.replayReady)) && key === mode?.key;
+    const active = layer === "acoustic" && (useBlueprint || (useOverview && state.replayReady)) && key === mode?.key;
     markerSet.bands.forEach((band, index) => {
       band.visible = active;
       band.material.opacity = active ? 0.5 + riskValue * 0.28 + Math.sin(state.time * 5 + index * 1.3) * 0.12 : 0;
@@ -2669,6 +2906,221 @@ function drawTrend() {
   context.fillText("cyan: dO/F correction magnitude", 14, 42);
 }
 
+function drawForecastTrajectory(forecast, uncertainty) {
+  const canvas = els.forecastCanvas;
+  const context = ctx.forecast;
+  if (!canvas || !context || !forecast) return;
+  resizeCanvas(canvas);
+  const { width, height } = canvas;
+  const padding = { top: 28, right: 26, bottom: 38, left: 46 };
+  const plotWidth = width - padding.left - padding.right;
+  const plotHeight = height - padding.top - padding.bottom;
+  const x = (ms) => padding.left + (ms / 500) * plotWidth;
+  const y = (risk) => padding.top + (1 - risk) * plotHeight;
+
+  context.fillStyle = "#080b0b";
+  context.fillRect(0, 0, width, height);
+  context.strokeStyle = "rgba(176, 206, 202, 0.12)";
+  context.lineWidth = 1;
+  for (let step = 0; step <= 4; step += 1) {
+    const yy = padding.top + (step / 4) * plotHeight;
+    context.beginPath();
+    context.moveTo(padding.left, yy);
+    context.lineTo(width - padding.right, yy);
+    context.stroke();
+  }
+  [0, 100, 250, 500].forEach((ms) => {
+    const xx = x(ms);
+    context.beginPath();
+    context.moveTo(xx, padding.top);
+    context.lineTo(xx, height - padding.bottom);
+    context.stroke();
+  });
+
+  const upper = forecast.points.map((point) => ({ ms: point.ms, risk: clamp(point.risk + uncertainty.halfWidth, 0, 1) }));
+  const lower = [...forecast.points].reverse().map((point) => ({ ms: point.ms, risk: clamp(point.risk - uncertainty.halfWidth, 0, 1) }));
+  context.beginPath();
+  [...upper, ...lower].forEach((point, index) => {
+    if (index === 0) context.moveTo(x(point.ms), y(point.risk));
+    else context.lineTo(x(point.ms), y(point.risk));
+  });
+  context.closePath();
+  context.fillStyle = "rgba(87, 217, 208, 0.14)";
+  context.fill();
+
+  context.beginPath();
+  forecast.points.forEach((point, index) => {
+    if (index === 0) context.moveTo(x(point.ms), y(point.risk));
+    else context.lineTo(x(point.ms), y(point.risk));
+  });
+  context.strokeStyle = riskColor(forecast.points[forecast.points.length - 1].risk);
+  context.lineWidth = Math.max(2, width / 520);
+  context.stroke();
+
+  forecast.points.forEach((point) => {
+    context.beginPath();
+    context.arc(x(point.ms), y(point.risk), Math.max(3, width / 210), 0, Math.PI * 2);
+    context.fillStyle = point.ms ? "#f1b84d" : "#57d9d0";
+    context.fill();
+  });
+
+  context.fillStyle = "rgba(210, 233, 229, 0.78)";
+  context.font = `${Math.max(10, Math.floor(width / 82))}px system-ui`;
+  context.textAlign = "center";
+  [0, 100, 250, 500].forEach((ms) => context.fillText(ms ? `+${ms} ms` : "Now", x(ms), height - 14));
+  context.textAlign = "right";
+  [0, 25, 50, 75, 100].forEach((percent) => context.fillText(`${percent}`, padding.left - 8, y(percent / 100) + 4));
+  context.textAlign = "left";
+  context.fillStyle = "rgba(219, 239, 236, 0.93)";
+  context.font = `800 ${Math.max(11, Math.floor(width / 63))}px system-ui`;
+  context.fillText("Uncalibrated forecast band", padding.left, 18);
+}
+
+function drawControlComparison(comparison) {
+  const canvas = els.controlComparisonCanvas;
+  const context = ctx.controlComparison;
+  if (!canvas || !context || !comparison) return;
+  resizeCanvas(canvas);
+  const { width, height } = canvas;
+  const padding = { top: 24, right: 24, bottom: 34, left: 42 };
+  const plotWidth = width - padding.left - padding.right;
+  const plotHeight = height - padding.top - padding.bottom;
+  const x = (time) => padding.left + (time / 4) * plotWidth;
+  const y = (amplitude) => padding.top + (1 - clamp(amplitude / 1.2, 0, 1)) * plotHeight;
+
+  context.fillStyle = "#080b0b";
+  context.fillRect(0, 0, width, height);
+  context.strokeStyle = "rgba(176, 206, 202, 0.12)";
+  context.lineWidth = 1;
+  for (let step = 0; step <= 4; step += 1) {
+    const yy = padding.top + (step / 4) * plotHeight;
+    context.beginPath();
+    context.moveTo(padding.left, yy);
+    context.lineTo(width - padding.right, yy);
+    context.stroke();
+  }
+
+  const traces = [
+    { key: "noIntervention", color: "#ef665f", label: "No intervention" },
+    { key: "threshold", color: "#f1b84d", label: "Threshold control" },
+    { key: "predictive", color: "#57d9d0", label: "Predictive control" },
+  ];
+  traces.forEach(({ key, color }) => {
+    const series = comparison[key].samples;
+    context.beginPath();
+    series.forEach((point, index) => {
+      if (index === 0) context.moveTo(x(point.time), y(point.amplitude));
+      else context.lineTo(x(point.time), y(point.amplitude));
+    });
+    context.strokeStyle = color;
+    context.lineWidth = Math.max(1.8, width / 720);
+    context.stroke();
+  });
+
+  context.strokeStyle = "rgba(239, 102, 95, 0.56)";
+  context.setLineDash([6, 5]);
+  context.beginPath();
+  context.moveTo(padding.left, y(0.72));
+  context.lineTo(width - padding.right, y(0.72));
+  context.stroke();
+  context.setLineDash([]);
+  context.fillStyle = "rgba(239, 159, 150, 0.82)";
+  context.font = `${Math.max(10, Math.floor(width / 88))}px system-ui`;
+  context.fillText("illustrative response threshold", padding.left + 8, y(0.72) - 7);
+
+  let legendX = padding.left;
+  context.font = `800 ${Math.max(10, Math.floor(width / 85))}px system-ui`;
+  traces.forEach(({ color, label }) => {
+    context.fillStyle = color;
+    context.fillRect(legendX, 9, 12, 3);
+    context.fillStyle = "rgba(218, 238, 234, 0.84)";
+    context.fillText(label, legendX + 17, 14);
+    legendX += context.measureText(label).width + 34;
+  });
+  context.fillStyle = "rgba(210, 233, 229, 0.72)";
+  context.font = `${Math.max(10, Math.floor(width / 95))}px system-ui`;
+  context.textAlign = "center";
+  [0, 1, 2, 3, 4].forEach((time) => context.fillText(`${time.toFixed(0)} s`, x(time), height - 12));
+  context.textAlign = "right";
+  [0, 0.3, 0.6, 0.9, 1.2].forEach((value) => context.fillText(value.toFixed(1), padding.left - 8, y(value) + 4));
+}
+
+function updateResearchInterface(research, analysis, displayFreq) {
+  if (!research) return;
+  const { forecast, uncertainty, sensors, controlComparison } = research;
+  const forecastByMs = Object.fromEntries(forecast.points.map((point) => [point.ms, point.risk]));
+  els.forecastNow.textContent = `Now ${(forecastByMs[0] * 100).toFixed(1)}/100`;
+  els.forecast100.textContent = `${(forecastByMs[100] * 100).toFixed(1)}/100`;
+  els.forecast250.textContent = `${(forecastByMs[250] * 100).toFixed(1)}/100`;
+  els.forecast500.textContent = `${(forecastByMs[500] * 100).toFixed(1)}/100`;
+  els.forecastInterval.textContent = `${(uncertainty.lower * 100).toFixed(0)}–${(uncertainty.upper * 100).toFixed(0)}/100`;
+  els.forecastQuality.textContent = `${uncertainty.quality}. Model spread is uncalibrated.`;
+  els.forecastCaption.textContent = `${forecast.description} It is a research forecast, not a validated early-warning claim.`;
+
+  const damping = clamp(-analysis.growth * 8, -1, 1);
+  const drift = (displayFreq - state.previousDisplayFrequency) / 1000;
+  els.physicsDamping.textContent = `${damping >= 0 ? "+" : ""}${damping.toFixed(2)} ${damping >= 0 ? "decay" : "growth"}`;
+  els.physicsDrift.textContent = `${drift >= 0 ? "+" : ""}${drift.toFixed(3)} kHz/window`;
+  if (Number.isFinite(sensors.rayleigh)) {
+    els.rayleighValue.textContent = `${sensors.rayleigh.toFixed(3)} supplied`;
+    els.rayleighText.textContent = "A supplied Rayleigh-like field value is shown. Validate its spatial/temporal integration before using it as a combustion-driving indicator.";
+  } else {
+    els.rayleighValue.textContent = sensors.proxyOrigin ? "Proxy only" : "Unavailable";
+    els.rayleighText.textContent = "A defensible Rayleigh index needs fluctuating heat-release q′ as well as pressure p′; bundled pressure traces cannot establish it.";
+  }
+
+  els.sensorPressure.textContent = `${sensors.pressure.toFixed(3)} MPa`;
+  els.sensorInjector.textContent = `${sensors.injectorDeltaP.toFixed(3)} MPa`;
+  els.sensorThermal.textContent = `${sensors.temperature.toFixed(0)} K ${sensors.hasTemperature ? "input" : "proxy"}`;
+  els.sensorStructural.textContent = `${sensors.acceleration.toFixed(3)} g ${sensors.hasAcceleration ? "input" : "proxy"}`;
+  els.fusionScore.textContent = sensors.independentCount
+    ? `Fusion guardrail: ${(sensors.fusionRisk * 100).toFixed(1)}/100`
+    : "Fusion status: pressure-led";
+  els.fusionText.textContent = `${sensors.evidenceState}. Derived proxies remain excluded from independent-evidence claims.`;
+
+  els.comparisonNoPeak.textContent = controlComparison.noIntervention.peak.toFixed(2);
+  els.comparisonThresholdPeak.textContent = controlComparison.threshold.peak.toFixed(2);
+  els.comparisonPredictivePeak.textContent = controlComparison.predictive.peak.toFixed(2);
+  els.comparisonLead.textContent = `${Math.round(controlComparison.lead * 1000)} ms`;
+  els.comparisonCaption.textContent = "Normalized, illustrative plant response driven by current replay risk and growth. It is not CFD-calibrated and does not demonstrate real engine suppression.";
+
+  drawForecastTrajectory(forecast, uncertainty);
+  drawControlComparison(controlComparison);
+}
+
+function updateTwinLayerInterface(research) {
+  const sensors = research?.sensors;
+  const copy = {
+    acoustic: {
+      title: "Acoustic layer",
+      detail: "Pressure mode lobes and spectral energy follow the active replay band.",
+      source: "Source: pressure replay and spectral features",
+      scope: "Acoustic + control behavior",
+    },
+    thermal: {
+      title: "Thermal layer",
+      detail: sensors?.hasTemperature
+        ? "Color field follows the supplied temperature channel."
+        : "Color field uses a clearly marked temperature proxy; import CFD temperature to validate it.",
+      source: sensors?.hasTemperature ? "Source: supplied thermal channel" : "Source: derived temperature proxy",
+      scope: "Thermal proxy + control behavior",
+    },
+    structural: {
+      title: "Structural layer",
+      detail: sensors?.hasAcceleration
+        ? "Surface vibration is driven by the supplied structural acceleration channel."
+        : "Surface vibration is a pressure-derived proxy; import FEA/accelerometer data to validate it.",
+      source: sensors?.hasAcceleration ? "Source: supplied structural channel" : "Source: derived structural proxy",
+      scope: "Structural proxy + control behavior",
+    },
+  }[state.physicsLayer];
+  if (!copy) return;
+  els.twinLayerTitle.textContent = copy.title;
+  els.twinLayerDetail.textContent = copy.detail;
+  els.twinLayerSource.textContent = copy.source;
+  els.systemLayerScope.textContent = copy.scope;
+}
+
 function pushTelemetryLog(row) {
   if (state.externalFrame && !state.replayAdvanced) return;
   if (!state.externalFrame && state.frame % 4 !== 0) return;
@@ -2725,6 +3177,8 @@ function updateUI(analysis) {
     99,
   );
   const stabilityMargin = state.telemetry.margin;
+  const research = computeResearchState(analysis, pressure, injectorDeltaP, displayFreq);
+  state.research = research;
 
   els.riskGauge.style.setProperty("--risk", `${riskPercent}%`);
   els.riskGauge.style.setProperty("--risk-color", color);
@@ -2824,6 +3278,9 @@ function updateUI(analysis) {
   els.transparentMode.textContent = `${mode.name} pressure lobe at ${(displayFreq / 1000).toFixed(3)} kHz.`;
   els.transparentTrim.textContent = `dO/F ${state.controlTrim.toFixed(3)}`;
   els.transparentAction.textContent = `${els.systemAction.textContent} command mirrors the edge safety loop.`;
+  updateResearchInterface(research, analysis, displayFreq);
+  updateTwinLayerInterface(research);
+  state.previousDisplayFrequency = displayFreq;
   const blueprintRisk = document.getElementById("blueprintRisk");
   const blueprintMode = document.getElementById("blueprintMode");
   if (blueprintRisk) {
@@ -2911,6 +3368,18 @@ document.querySelectorAll("[data-scenario]").forEach((button) => {
   button.addEventListener("click", () => setScenario(button.dataset.scenario));
 });
 
+document.querySelectorAll("[data-twin-layer]").forEach((button) => {
+  button.addEventListener("click", () => {
+    state.physicsLayer = button.dataset.twinLayer;
+    document.querySelectorAll("[data-twin-layer]").forEach((layerButton) => {
+      layerButton.classList.toggle("active", layerButton.dataset.twinLayer === state.physicsLayer);
+    });
+    updateTwinLayerInterface(state.research);
+    drawEngineTwin();
+    drawTransparentEngineTwin();
+  });
+});
+
 function parseCsvLine(line) {
   const cells = [];
   let cell = "";
@@ -2977,6 +3446,11 @@ function parseTelemetryCsv(text) {
       frequencyHz: Number.isFinite(freqHz) ? freqHz : Number.isFinite(freqKHz) ? freqKHz * 1000 : undefined,
       sampleRate: readNumber(raw, ["samplerate", "samplerateksa", "telemetry", "telemetryksa", "ksamplerate"]),
       growth: readNumber(raw, ["growth", "growthrate", "growthrates"]),
+      temperatureK: readNumber(raw, ["temperaturek", "temperaturekproxy", "chambertemperaturek", "thermalfieldk"]),
+      accelerationG: readNumber(raw, ["accelerationg", "accelerationgproxy", "accelg", "structuralaccelerationg"]),
+      heatReleaseProxy: readNumber(raw, ["heatreleaseproxy", "heatrelease", "qprimeproxy", "heatfluxproxy"]),
+      rayleighIndex: readNumber(raw, ["rayleighindex", "rayleighproxy"]),
+      sensorOrigin: raw.sensororigin || raw.fieldsource || raw.source || "",
     };
 
     if (
@@ -3111,6 +3585,13 @@ function setView(viewName) {
       initEngineCad();
       renderEngineCad();
     });
+  } else if (viewName === "training") {
+    requestAnimationFrame(() => {
+      if (state.research?.forecast) {
+        drawForecastTrajectory(state.research.forecast, state.research.uncertainty);
+        drawControlComparison(state.research.controlComparison);
+      }
+    });
   }
 }
 
@@ -3220,6 +3701,20 @@ async function loadTrainedEdgeModel() {
     els.trainingMae.textContent = (training?.riskMae ?? 0).toFixed(3);
     els.trainingHead.textContent =
       state.edgeModel.riskHead?.type === "tiny-mlp-regression" ? "Tiny MLP + spectral mode" : "Risk + mode";
+    const validation = state.edgeModel.forecastHead?.validation;
+    const validationClass = validation?.weakTargetClassification;
+    els.validationMethod.textContent = validation?.method === "leave-one-source-trace-out"
+      ? "Source-wise holdout"
+      : "Validation unavailable";
+    els.validationFolds.textContent = String(validation?.folds?.length ?? 0);
+    els.validationMae.textContent = Number.isFinite(validation?.weakTargetMae)
+      ? validation.weakTargetMae.toFixed(3)
+      : "--";
+    els.validationF1.textContent = Number.isFinite(validationClass?.f1)
+      ? validationClass.f1.toFixed(2)
+      : "--";
+    els.validationFalseAlarms.textContent = String(validationClass?.falseAlarms ?? "--");
+    els.validationCaveat.textContent = validation?.caveat || "No source-wise validation metadata is available.";
     document.getElementById("overviewTraces").textContent = String(training?.sourceFiles?.length ?? 4);
     document.getElementById("overviewWindows").textContent = String(training?.windowCount ?? "?");
     document.getElementById("overviewFeatures").textContent = String(state.edgeModel.featureKeys?.length ?? "?");
@@ -3227,12 +3722,15 @@ async function loadTrainedEdgeModel() {
     const labels = training?.weakLabelCounts ?? {};
     document.getElementById("overviewClasses").textContent =
       `STABLE ${labels.STABLE ?? 0} · L2 ${labels.L2 ?? 0} · T1 ${labels.T1 ?? 0} · T2 ${labels.T2 ?? 0}`;
+    updateTwinLayerInterface(state.research);
   } catch (error) {
     state.edgeModel = null;
     els.edgeModelName.textContent = "Heuristic fallback";
     els.edgeModelMeta.textContent = "Run through Live Server/localhost so the trained JSON model can be loaded.";
     els.trainingModelName.textContent = "Model not loaded";
     els.trainingModelMeta.textContent = "Run through localhost or Live Server to fetch aeroguard_edge_model.json.";
+    els.validationMethod.textContent = "Model unavailable";
+    els.validationCaveat.textContent = "Run through a static web server so the trained model artifact and validation metadata can load.";
   }
 }
 
@@ -3240,6 +3738,10 @@ window.addEventListener("resize", () => {
   drawWaterfall(computeSpectrum(state.waveform));
   drawWaveform();
   drawTrend();
+  if (state.research?.forecast) {
+    drawForecastTrajectory(state.research.forecast, state.research.uncertainty);
+    drawControlComparison(state.research.controlComparison);
+  }
   drawEngineTwin();
   drawTransparentEngineTwin();
 });

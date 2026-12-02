@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AeroGuard Twin | SIL Prototype</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="styles.css?v=20261202-impact-v2" />
+    <link rel="stylesheet" href="styles.css?v=20261202-research-v1" />
   </head>
   <body>
     <div class="app-shell">
@@ -39,7 +39,7 @@
         <button type="button" data-view-target="system">System View</button>
         <button type="button" data-view-target="transparent">Transparent Twin</button>
         <button type="button" data-view-target="blueprint">Blue CAD View</button>
-        <button type="button" data-view-target="training">CFD + AI Model</button>
+        <button type="button" data-view-target="training">Model + Validation</button>
         <button type="button" data-view-target="console">Operator Console</button>
       </nav>
 
@@ -148,6 +148,23 @@
           </p>
         </section>
 
+        <section class="physics-layer-bar" aria-label="Digital twin physics layers">
+          <div>
+            <p class="eyebrow">Digital twin interpretation</p>
+            <h2>Inspect the active engineering layer</h2>
+          </div>
+          <div class="layer-controls" role="group" aria-label="Twin layer">
+            <button class="active" type="button" data-twin-layer="acoustic">Acoustic</button>
+            <button type="button" data-twin-layer="thermal">Thermal</button>
+            <button type="button" data-twin-layer="structural">Structural</button>
+          </div>
+          <div class="layer-status">
+            <strong id="twinLayerTitle">Acoustic layer</strong>
+            <span id="twinLayerDetail">Mode lobes are driven by the pressure replay.</span>
+            <small id="twinLayerSource">Source: pressure replay</small>
+          </div>
+        </section>
+
         <section class="panel system-diagram" aria-label="Engine digital twin system schematic">
           <div class="engine-schematic is-3d">
             <canvas
@@ -220,7 +237,7 @@
           </article>
           <article class="panel quick-card">
             <span>Digital twin scope</span>
-            <strong>Acoustic + control behavior</strong>
+            <strong id="systemLayerScope">Acoustic + control behavior</strong>
           </article>
         </section>
       </main>
@@ -297,8 +314,8 @@
       <main class="view-page training-page" id="view-training">
         <section class="panel training-summary">
           <div>
-              <p class="eyebrow">CFD data to model artifact</p>
-            <h2>Training status</h2>
+              <p class="eyebrow">Research model and validation lab</p>
+            <h2>From pressure features to a testable safety hypothesis</h2>
           </div>
           <div class="training-stats">
             <div>
@@ -318,6 +335,107 @@
               <strong id="trainingHead">Risk + mode</strong>
             </div>
           </div>
+        </section>
+
+        <section class="research-forecast-grid" aria-label="Predictive instability forecast">
+          <article class="panel forecast-panel">
+            <div class="panel-header compact">
+              <div>
+                <p class="eyebrow">Predictive combustion instability forecasting</p>
+                <h2>Future risk trajectory</h2>
+              </div>
+              <span class="readout" id="forecastNow">Now --</span>
+            </div>
+            <canvas id="forecastCanvas" width="840" height="280" aria-label="Illustrative model forecast of future risk"></canvas>
+            <p class="research-caption" id="forecastCaption">Load a replay to populate the separate temporal baseline forecast.</p>
+          </article>
+          <aside class="panel forecast-summary">
+            <div>
+              <span>+100 ms</span>
+              <strong id="forecast100">--</strong>
+            </div>
+            <div>
+              <span>+250 ms</span>
+              <strong id="forecast250">--</strong>
+            </div>
+            <div>
+              <span>+500 ms</span>
+              <strong id="forecast500">--</strong>
+            </div>
+            <div class="forecast-quality">
+              <span>Model spread</span>
+              <strong id="forecastInterval">--</strong>
+              <p id="forecastQuality">Awaiting replay and trained model.</p>
+            </div>
+          </aside>
+        </section>
+
+        <section class="research-insight-grid">
+          <article class="panel physics-insight">
+            <div class="panel-header compact">
+              <div>
+                <p class="eyebrow">Physics-informed consistency layer</p>
+                <h2>Pressure mechanics checks</h2>
+              </div>
+            </div>
+            <div class="physics-metrics">
+              <div><span>Acoustic damping proxy</span><strong id="physicsDamping">--</strong></div>
+              <div><span>Frequency drift</span><strong id="physicsDrift">--</strong></div>
+              <div><span>Rayleigh status</span><strong id="rayleighValue">Unavailable</strong></div>
+            </div>
+            <p id="rayleighText">A defensible Rayleigh index needs heat-release data q′ as well as pressure p′; the bundled traces provide pressure only.</p>
+          </article>
+
+          <article class="panel sensor-insight">
+            <div class="panel-header compact">
+              <div>
+                <p class="eyebrow">Multi-sensor fusion architecture</p>
+                <h2>Evidence channels</h2>
+              </div>
+            </div>
+            <div class="sensor-grid">
+              <div><span>Dynamic pressure</span><strong id="sensorPressure">Awaiting</strong></div>
+              <div><span>Injector ΔP</span><strong id="sensorInjector">Awaiting</strong></div>
+              <div><span>Thermal</span><strong id="sensorThermal">Optional</strong></div>
+              <div><span>Structural</span><strong id="sensorStructural">Optional</strong></div>
+            </div>
+            <p><strong id="fusionScore">Fusion status: pressure-only</strong><span id="fusionText">Optional thermal, vibration, and heat-release columns can be ingested without treating derived proxies as independent evidence.</span></p>
+          </article>
+        </section>
+
+        <section class="panel control-benchmark" aria-labelledby="comparisonTitle">
+          <div class="panel-header compact">
+            <div>
+              <p class="eyebrow">Closed-loop software-in-the-loop comparison</p>
+              <h2 id="comparisonTitle">Illustrative normalized plant response</h2>
+            </div>
+            <span class="prototype-stamp">NOT CFD CALIBRATED</span>
+          </div>
+          <canvas id="controlComparisonCanvas" width="1100" height="310" aria-label="Comparison of no intervention, threshold control, and predictive control in a normalized plant"></canvas>
+          <div class="comparison-metrics">
+            <div><span>No intervention peak</span><strong id="comparisonNoPeak">--</strong></div>
+            <div><span>Threshold peak</span><strong id="comparisonThresholdPeak">--</strong></div>
+            <div><span>Predictive peak</span><strong id="comparisonPredictivePeak">--</strong></div>
+            <div><span>Predictive action lead</span><strong id="comparisonLead">--</strong></div>
+          </div>
+          <p class="research-caption" id="comparisonCaption">This normalized plant is a research control sandbox. It does not demonstrate real engine suppression.</p>
+        </section>
+
+        <section class="panel validation-panel" aria-labelledby="validationTitle">
+          <div class="panel-header compact">
+            <div>
+              <p class="eyebrow">CFD-to-AI validation discipline</p>
+              <h2 id="validationTitle">Whole-source holdout baseline</h2>
+            </div>
+            <span class="readout" id="validationMethod">Loading validation</span>
+          </div>
+          <div class="validation-metrics">
+            <div><span>Held-out traces</span><strong id="validationFolds">--</strong></div>
+            <div><span>Weak-target MAE</span><strong id="validationMae">--</strong></div>
+            <div><span>Weak-target F1</span><strong id="validationF1">--</strong></div>
+            <div><span>False alarms</span><strong id="validationFalseAlarms">--</strong></div>
+          </div>
+          <p id="validationCaveat">Training metadata will appear after the model artifact loads.</p>
         </section>
 
         <section class="training-grid">
@@ -587,6 +705,6 @@
       </main>
     </div>
 
-    <script src="app.js?v=20261202-impact-v2"></script>
+    <script src="app.js?v=20261202-research-v1"></script>
   </body>
 </html>
